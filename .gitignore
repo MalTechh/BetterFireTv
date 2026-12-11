@@ -14,3 +14,4 @@ keystore.properties
 secrets.properties
 # Device captures may contain private viewing data
 device-captures/
+dist/

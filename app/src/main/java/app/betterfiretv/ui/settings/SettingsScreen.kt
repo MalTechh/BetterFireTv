@@ -168,7 +168,14 @@ fun SettingsScreen(vm: LauncherViewModel, ui: HomeUi, perms: Permissions) {
         item { Row_("Get apps", "Amazon Appstore") { vm.openStore() } }
 
         item { Header("About") }
-        item { Row_("BetterFireTV", "Version ${BuildConfig.VERSION_NAME}") {} }
+        item {
+            val status by vm.updateStatus.collectAsState()
+            val available by vm.availableUpdate.collectAsState()
+            Row_("Software update", status ?: "Version ${BuildConfig.VERSION_NAME} · select to check",
+                status = if (available != null) false else null) {
+                if (available != null) vm.installUpdate() else vm.checkForUpdate()
+            }
+        }
         item { Row_("Demo content", if (local.demoMode) "On — SAMPLE items are shown" else "Off") {
             vm.store.updateLocal { it.copy(demoMode = !it.demoMode) }
         } }

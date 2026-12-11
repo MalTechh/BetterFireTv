@@ -55,6 +55,10 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     val sync = SyncEngine.get(app)
 
     val screen = MutableStateFlow(Screen.HOME)
+    /** Null = not checked; otherwise a short status line for Settings. */
+    val updateStatus = MutableStateFlow<String?>(null)
+    val availableUpdate = MutableStateFlow<app.betterfiretv.integrations.Updater.Release?>(null)
+    private var lastUpdateCheck = 0L
     val permissions = MutableStateFlow(Permissions())
     private val plexItems = MutableStateFlow<List<WatchEntry>>(emptyList())
     private val watchNextItems = MutableStateFlow<List<WatchEntry>>(emptyList())
@@ -113,6 +117,30 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
             refreshPlex()
         }
         sync.syncAll()
+        if (now - lastUpdateCheck > 24 * 3_600_000L) checkForUpdate(silent = true)
+    }
+
+    fun checkForUpdate(silent: Boolean = false) {
+        lastUpdateCheck = System.currentTimeMillis()
+        if (!silent) updateStatus.value = "Checking…"
+        viewModelScope.launch {
+            val r = runCatching { app.betterfiretv.integrations.Updater.latest() }.getOrNull()
+            when {
+                r == null -> if (!silent) updateStatus.value = "Couldn't check for updates"
+                app.betterfiretv.integrations.Updater.isNewer(r) -> { availableUpdate.value = r; updateStatus.value = "Version ${r.versionName} available — select to install" }
+                else -> if (!silent) updateStatus.value = "You're up to date"
+            }
+        }
+    }
+
+    fun installUpdate() {
+        val r = availableUpdate.value ?: return checkForUpdate()
+        updateStatus.value = "Downloading ${r.versionName}…"
+        viewModelScope.launch {
+            runCatching { app.betterfiretv.integrations.Updater.download(ctx, r) }
+                .onSuccess { updateStatus.value = "Installing…"; app.betterfiretv.integrations.Updater.install(ctx, it) }
+                .onFailure { updateStatus.value = it.message ?: "Update failed" }
+        }
     }
 
     fun refreshPlex() {

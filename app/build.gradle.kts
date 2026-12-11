@@ -13,6 +13,11 @@ val keystoreProps = Properties().apply {
     if (f.exists()) f.inputStream().use { load(it) }
 }
 
+// Single source of truth for the version; versionCode is derived (MMmmpp).
+val versionProps = Properties().apply { rootProject.file("version.properties").inputStream().use { load(it) } }
+val appVersionName: String = versionProps.getProperty("versionName")
+val appVersionCode: Int = appVersionName.split(".").map { it.toInt() }.let { (a, b, c) -> a * 10000 + b * 100 + c }
+
 android {
     namespace = "app.betterfiretv"
     compileSdk = 35
@@ -21,8 +26,9 @@ android {
         applicationId = "app.betterfiretv"
         minSdk = 25          // Fire OS 6 (Android 7.1) and newer
         targetSdk = 34
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = appVersionCode
+        versionName = appVersionName
+        buildConfigField("String", "UPDATE_REPO", "\"MalTechh/BetterFireTv\"")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
