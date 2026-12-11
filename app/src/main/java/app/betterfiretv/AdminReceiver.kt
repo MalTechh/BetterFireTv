@@ -1,0 +1,56 @@
+package app.betterfiretv
+
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.util.Log
+import app.betterfiretv.data.StateStore
+import app.betterfiretv.sync.Household
+import app.betterfiretv.sync.SyncEngine
+import java.io.File
+
+/**
+ * Automation hooks for the `tools/bftv` ADB script and tests. Protected by
+ * android.permission.DUMP, which only the ADB shell and the system hold — normal apps
+ * on the TV cannot send these.
+ *
+ *   am broadcast -a app.betterfiretv.ADMIN --es cmd demo --ez on true -p <pkg>
+ */
+class AdminReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        val store = StateStore.get(context)
+        val cmd = intent.getStringExtra("cmd")
+        Log.i("BFTV/Admin", "cmd=$cmd")
+        when (cmd) {
+            "demo" -> store.updateLocal { it.copy(demoMode = intent.getBooleanExtra("on", true)) }
+            "redirect" -> store.updateLocal { it.copy(homeRedirect = intent.getBooleanExtra("on", true)) }
+            "household" -> {
+                val code = intent.getStringExtra("code")?.let(Household::normalize)
+                store.updateLocal { it.copy(householdCode = code) }
+                SyncEngine.get(context).restart()
+            }
+            "sync" -> SyncEngine.get(context).syncAll()
+            "export" -> {
+                // Layout/theme only (no viewing history) — for backup before updates/rollback.
+                store.flushNow()
+                val s = store.state.value.synced
+                val out = File(context.getExternalFilesDir(null), "layout-backup.json")
+                out.writeText(StateStore.json.encodeToString(
+                    app.betterfiretv.data.SyncedState.serializer(), s.copy(history = emptyMap())))
+                resultData = out.absolutePath
+            }
+            "import" -> {
+                val f = File(context.getExternalFilesDir(null), "layout-backup.json")
+                if (f.exists()) store.mergeRemote(
+                    StateStore.json.decodeFromString(app.betterfiretv.data.SyncedState.serializer(), f.readText()))
+            }
+            "status" -> resultData = buildString {
+                val l = store.state.value.local
+                append("device=${l.deviceName} redirect=${l.homeRedirect} demo=${l.demoMode} ")
+                append("household=${if (l.householdCode != null) "set" else "none"} ")
+                append("history=${store.state.value.synced.history.values.count { !it.deleted }} ")
+                append("plex=${l.plex?.serverName ?: "none"}")
+            }
+        }
+    }
+}

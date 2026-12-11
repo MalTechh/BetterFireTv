@@ -1,0 +1,16 @@
+.gradle/
+build/
+local.properties
+.idea/
+*.iml
+.DS_Store
+captures/
+.externalNativeBuild/
+.cxx/
+# Never commit signing material or secrets
+*.jks
+*.keystore
+keystore.properties
+secrets.properties
+# Device captures may contain private viewing data
+device-captures/
