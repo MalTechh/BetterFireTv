@@ -12,6 +12,7 @@ BetterFireTV is an ordinary sideloaded app. It cannot brick the TV.
 | Accessibility service enabled (Home redirect) | `bftv setup` | `bftv restore-stock`, or toggle off in BetterFireTV Settings, or Fire TV Settings › Accessibility |
 | Notification-listener access (media capture) | `bftv setup` | `bftv restore-stock` |
 | READ_TV_LISTINGS permission | `bftv setup` | `bftv restore-stock` |
+| WRITE_SECURE_SETTINGS permission: used **only** to keep BetterFireTV's own accessibility entry enabled while its Home toggle is on (Android drops it on force-stop) | `bftv setup` | `bftv restore-stock`. To turn the Home redirect off while keeping the app, use BetterFireTV's own toggle (turning it off in Fire TV Accessibility settings would be undone on next start). |
 | Animation scales 0.5x | `bftv perf apply` (opt-in) | `bftv perf revert` |
 | Telemetry apps disabled (never uninstalled) | `bftv perf debloat` (opt-in, asks first) | `bftv perf revert` |
 

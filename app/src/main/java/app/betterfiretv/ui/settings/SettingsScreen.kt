@@ -117,7 +117,11 @@ fun SettingsScreen(vm: LauncherViewModel, ui: HomeUi, perms: Permissions) {
                     else -> "Off"
                 },
                 status = perms.homeRedirect && local.homeRedirect,
-            ) { vm.store.updateLocal { it.copy(homeRedirect = !it.homeRedirect) } }
+            ) {
+                vm.store.updateLocal { it.copy(homeRedirect = !it.homeRedirect) }
+                (vm.getApplication<android.app.Application>() as app.betterfiretv.BftvApp).healAccessibility()
+                vm.refreshPermissions()
+            }
         }
         item { Row_("Open original Fire TV home", "Amazon's launcher stays installed as a fallback") { vm.openAmazonHome() } }
 
@@ -172,7 +176,7 @@ fun SettingsScreen(vm: LauncherViewModel, ui: HomeUi, perms: Permissions) {
             val status by vm.updateStatus.collectAsState()
             val available by vm.availableUpdate.collectAsState()
             Row_("Software update", status ?: "Version ${BuildConfig.VERSION_NAME} · select to check",
-                status = if (available != null) false else null) {
+                status = null) {
                 if (available != null) vm.installUpdate() else vm.checkForUpdate()
             }
         }

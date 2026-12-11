@@ -39,6 +39,8 @@ android {
                 storePassword = keystoreProps.getProperty("storePassword")
                 keyAlias = keystoreProps.getProperty("keyAlias")
                 keyPassword = keystoreProps.getProperty("keyPassword")
+                enableV1Signing = true // lets older Fire OS read certs from downloaded update archives
+                enableV2Signing = true
             }
         }
     }

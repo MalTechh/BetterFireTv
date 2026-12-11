@@ -16,6 +16,9 @@
     <uses-permission android:name="android.permission.READ_TV_LISTINGS" />
     <!-- Self-update: hands the verified APK to the system installer (user confirms). -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- Optional (granted by `tools/bftv setup`): only used to re-bind our own accessibility
+         service after an update. -->
+    <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" tools:ignore="ProtectedPermissions" />
 
     <application
         android:name=".BftvApp"

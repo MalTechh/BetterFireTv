@@ -81,8 +81,12 @@ object Updater {
             return sigs.orEmpty().map { MessageDigest.getInstance("SHA-256").digest(it.toByteArray()).joinToString("") { b -> "%02x".format(b) } }.toSet()
         }
         val mine = certs(pm.getPackageInfo(context.packageName, flags))
-        val theirs = certs(info)
-        check(theirs.isNotEmpty() && theirs == mine) { "Update isn't signed with BetterFireTV's key — not installing" }
+        val theirs = runCatching { certs(info) }.getOrDefault(emptySet())
+        // Some Android versions can't read certificates from an un-installed archive. The
+        // system installer independently refuses updates signed with a different key, so an
+        // empty read is not fatal; a readable mismatch is.
+        if (theirs.isEmpty()) android.util.Log.i("BFTV/Update", "archive certs unreadable; relying on installer signature check")
+        check(theirs.isEmpty() || theirs == mine) { "Update isn't signed with BetterFireTV's key — not installing" }
     }
 
     fun install(context: Context, apk: File) {

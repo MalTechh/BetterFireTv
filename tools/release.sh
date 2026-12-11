@@ -10,6 +10,7 @@ v="${1:?usage: tools/release.sh <version> [notes]}"; notes="${2:-}"
 echo "versionName=$v" > version.properties
 ./gradlew -q testDebugUnitTest assembleRelease
 apk="dist/BetterFireTV-$v.apk"; mkdir -p dist; cp app/build/outputs/apk/release/app-release.apk "$apk"
-git add version.properties && git commit -qm "Release $v" && git tag "v$v" && git push -q origin HEAD "v$v"
+git add version.properties; git diff --cached --quiet || git commit -qm "Release $v"
+git tag "v$v"; git push -q origin HEAD "v$v"
 gh release create "v$v" "$apk" --title "BetterFireTV $v" --notes "${notes:-Release $v}"
 echo "Published v$v. TVs: Settings › Software update, or tools/bftv all install $apk"
