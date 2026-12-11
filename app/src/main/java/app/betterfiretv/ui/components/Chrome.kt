@@ -47,17 +47,17 @@ fun Clock(use24h: Boolean, modifier: Modifier = Modifier) {
     }
     val time = remember(now, use24h) { SimpleDateFormat(if (use24h) "HH:mm" else "h:mm", Locale.getDefault()).format(Date(now)) }
     val date = remember(now) { SimpleDateFormat("EEEE, MMMM d", Locale.getDefault()).format(Date(now)) }
-    Column(modifier) {
-        Text(date.uppercase(), style = MaterialTheme.typography.labelLarge, color = Ink.secondary)
+    Column(modifier, horizontalAlignment = Alignment.End) {
         Text(time, style = MaterialTheme.typography.displayLarge, color = Ink.primary)
+        Text(date.uppercase(), style = MaterialTheme.typography.labelLarge, color = Ink.secondary)
     }
 }
 
 @Composable
 fun IconPill(@DrawableRes icon: Int, label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    FocusSurface(onClick = onClick, modifier = modifier, shape = RoundedCornerShape(50), scale = 1.1f) {
-        Row(Modifier.padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Image(painterResource(icon), null, Modifier.size(20.dp), colorFilter = ColorFilter.tint(Ink.primary))
+    FocusSurface(onClick = onClick, modifier = modifier, shape = RoundedCornerShape(50), scale = 1.1f, glow = false) {
+        Row(Modifier.padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Image(painterResource(icon), null, Modifier.size(18.dp), colorFilter = ColorFilter.tint(Ink.primary))
             Text(label, style = MaterialTheme.typography.titleMedium, color = Ink.primary, modifier = Modifier.padding(start = 8.dp))
         }
     }
@@ -89,7 +89,7 @@ fun ActionMenu(title: String, subtitle: String? = null, actions: List<MenuAction
                 FocusSurface(
                     onClick = { onDismiss(); a.onClick() },
                     modifier = Modifier.fillMaxWidth().let { if (i == 0) it.focusRequester(first) else it },
-                    shape = RoundedCornerShape(12.dp), scale = 1.02f,
+                    shape = RoundedCornerShape(12.dp), scale = 1.02f, glow = false,
                 ) {
                     Text(a.label, style = MaterialTheme.typography.titleMedium, color = Ink.primary,
                         modifier = Modifier.padding(horizontal = 18.dp, vertical = 14.dp))

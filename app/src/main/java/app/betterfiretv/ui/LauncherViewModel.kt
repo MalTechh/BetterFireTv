@@ -92,7 +92,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
             apps.apps.collect { list ->
                 if (list.isNotEmpty() && !store.state.value.synced.layout.value.initialized) {
                     val picks = list.filter { it.isStreaming }.map { it.packageName }.ifEmpty {
-                        list.filter { it.packageName !in KnownApps.hiddenByDefault }.take(8).map { it.packageName }
+                        list.filter { it.packageName !in KnownApps.hiddenByDefault && !it.isSystem }.take(8).map { it.packageName }
                     }
                     store.updateLayout { it.copy(favorites = picks, initialized = true) }
                 }

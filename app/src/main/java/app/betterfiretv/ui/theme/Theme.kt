@@ -26,8 +26,8 @@ val LocalAccent = staticCompositionLocalOf { Color(0xFF7C9CFF) }
 private val sans = FontFamily.SansSerif
 
 private val typography = Typography(
-    displayLarge = TextStyle(fontFamily = sans, fontWeight = FontWeight.Light, fontSize = 56.sp, letterSpacing = (-1).sp),
-    displayMedium = TextStyle(fontFamily = sans, fontWeight = FontWeight.SemiBold, fontSize = 40.sp, letterSpacing = (-0.5).sp),
+    displayLarge = TextStyle(fontFamily = sans, fontWeight = FontWeight.Light, fontSize = 44.sp, letterSpacing = (-1).sp),
+    displayMedium = TextStyle(fontFamily = sans, fontWeight = FontWeight.SemiBold, fontSize = 36.sp, letterSpacing = (-0.5).sp),
     headlineMedium = TextStyle(fontFamily = sans, fontWeight = FontWeight.SemiBold, fontSize = 26.sp),
     titleLarge = TextStyle(fontFamily = sans, fontWeight = FontWeight.Medium, fontSize = 20.sp),
     titleMedium = TextStyle(fontFamily = sans, fontWeight = FontWeight.Medium, fontSize = 16.sp, letterSpacing = 0.2.sp),

@@ -53,6 +53,8 @@ fun FocusSurface(
     scale: Float = 1.07f,
     shape: RoundedCornerShape = CardShape,
     container: Color = Ink.surface,
+    /** Glow only reads well behind opaque content (art); translucent rows brighten instead. */
+    glow: Boolean = true,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val accent = LocalAccent.current
@@ -63,14 +65,14 @@ fun FocusSurface(
         shape = ClickableSurfaceDefaults.shape(shape),
         colors = ClickableSurfaceDefaults.colors(
             containerColor = container,
-            focusedContainerColor = container,
-            pressedContainerColor = container,
+            focusedContainerColor = if (glow) container else Ink.surfaceStrong,
+            pressedContainerColor = if (glow) container else Ink.surfaceStrong,
         ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = scale),
         border = ClickableSurfaceDefaults.border(
             focusedBorder = Border(BorderStroke(3.dp, accent), shape = shape),
         ),
-        glow = ClickableSurfaceDefaults.glow(focusedGlow = Glow(accent.copy(alpha = 0.55f), 18.dp)),
+        glow = ClickableSurfaceDefaults.glow(focusedGlow = if (glow) Glow(accent.copy(alpha = 0.5f), 16.dp) else Glow.None),
         content = content,
     )
 }
@@ -146,16 +148,10 @@ fun WatchCard(
     val art by produceState<ImageBitmap?>(null, entry.id, entry.artworkUrl) {
         value = if (Demo.isDemo(entry)) null else cache.load(entry.id, entry.artworkUrl)
     }
-    Column(modifier.size(width, width * 9 / 16 + 52.dp)) {
-        FocusSurface(onClick = onClick, onLongClick = onLongClick, modifier = Modifier.size(width, width * 9 / 16)) {
-            EntryArtwork(entry, art, appLabel)
-            ProgressBar(entry.progress, Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(12.dp))
-            if (Demo.isDemo(entry)) SampleBadge(Modifier.align(Alignment.TopEnd).padding(8.dp))
-        }
-        Text(entry.title, style = MaterialTheme.typography.titleMedium, color = Ink.primary, maxLines = 1,
-            overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 10.dp, start = 2.dp))
-        Text(listOfNotNull(appLabel, entry.subtitle).joinToString("  ·  "), style = MaterialTheme.typography.bodyMedium,
-            color = Ink.tertiary, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 2.dp, top = 2.dp))
+    FocusSurface(onClick = onClick, onLongClick = onLongClick, modifier = modifier.size(width, width * 9 / 16)) {
+        EntryArtwork(entry, art, appLabel)
+        ProgressBar(entry.progress, Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(12.dp))
+        if (Demo.isDemo(entry)) SampleBadge(Modifier.align(Alignment.TopEnd).padding(8.dp))
     }
 }
 
@@ -171,9 +167,10 @@ fun EntryArtwork(entry: WatchEntry, art: ImageBitmap?, appLabel: String, modifie
             val c2 = demo?.let { Color(it.to) } ?: Color(0xFF0C0E16)
             Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(c2, c1))))
             Column(Modifier.align(Alignment.BottomStart).padding(16.dp).padding(bottom = 14.dp)) {
-                Text(appLabel.uppercase(), style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = 0.7f))
-                Text(entry.title, style = MaterialTheme.typography.headlineMedium, color = Color.White, maxLines = 2,
+                if (!Demo.isDemo(entry)) Text(appLabel.uppercase(), style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = 0.7f))
+                Text(entry.title, style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold), color = Color.White, maxLines = 2,
                     overflow = TextOverflow.Ellipsis)
+                entry.subtitle?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.75f), maxLines = 1, overflow = TextOverflow.Ellipsis) }
             }
         }
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.6f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.55f))))

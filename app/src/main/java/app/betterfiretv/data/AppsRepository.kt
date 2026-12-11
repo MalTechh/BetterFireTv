@@ -26,6 +26,7 @@ data class TvApp(
     val label: String,
     val activity: String,
     val hasBanner: Boolean,
+    val isSystem: Boolean = false,
 ) {
     val isStreaming get() = KnownApps.isStreaming(packageName)
 }
@@ -85,6 +86,7 @@ class AppsRepository private constructor(private val context: Context) {
                     label = ri.loadLabel(pm)?.toString()?.trim().orEmpty().ifEmpty { ai.packageName },
                     activity = ai.name,
                     hasBanner = banner && (ai.banner != 0 || ai.applicationInfo.banner != 0),
+                    isSystem = ai.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM != 0,
                 )
             }
         }

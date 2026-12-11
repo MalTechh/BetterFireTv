@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -70,8 +71,8 @@ fun SettingsScreen(vm: LauncherViewModel, ui: HomeUi, perms: Permissions) {
 
     LazyColumn(
         Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 120.dp, end = 120.dp, top = 36.dp, bottom = 64.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        contentPadding = PaddingValues(start = 140.dp, end = 140.dp, top = 36.dp, bottom = 64.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         item { Text("Settings", style = MaterialTheme.typography.displayMedium, color = Ink.primary, modifier = Modifier.padding(bottom = 8.dp)) }
 
@@ -191,13 +192,12 @@ private fun Header(text: String) = SectionTitle(text, Modifier.padding(top = 18.
 
 @Composable
 private fun Row_(title: String, value: String, modifier: Modifier = Modifier, status: Boolean? = null, onClick: () -> Unit) {
-    FocusSurface(onClick = onClick, modifier = modifier.fillMaxWidth(), scale = 1.02f, shape = RoundedCornerShape(12.dp)) {
-        Row(Modifier.padding(horizontal = 20.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (status != null) { StatusDot(status); Spacer(Modifier.width(14.dp)) }
-            Column(Modifier.weight(1f)) {
-                Text(title, style = MaterialTheme.typography.titleMedium, color = Ink.primary)
-                Text(value, style = MaterialTheme.typography.bodyMedium, color = Ink.tertiary, modifier = Modifier.padding(top = 2.dp))
-            }
+    FocusSurface(onClick = onClick, modifier = modifier.fillMaxWidth(), scale = 1.015f, shape = RoundedCornerShape(12.dp), glow = false) {
+        Row(Modifier.padding(horizontal = 20.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (status != null) { StatusDot(status); Spacer(Modifier.width(12.dp)) }
+            Text(title, style = MaterialTheme.typography.titleMedium, color = Ink.primary, modifier = Modifier.weight(1f))
+            Text(value, style = MaterialTheme.typography.bodyMedium, color = Ink.tertiary, maxLines = 2,
+                textAlign = androidx.compose.ui.text.style.TextAlign.End, modifier = Modifier.padding(start = 16.dp).widthIn(max = 380.dp))
         }
     }
 }
@@ -226,7 +226,7 @@ private fun ConfirmDialog(title: String, body: String, confirm: String, onDismis
 
 @Composable
 private fun Button(text: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    FocusSurface(onClick = onClick, modifier = modifier, shape = RoundedCornerShape(50), scale = 1.06f) {
+    FocusSurface(onClick = onClick, modifier = modifier, shape = RoundedCornerShape(50), scale = 1.06f, glow = false) {
         Text(text, style = MaterialTheme.typography.titleMedium, color = Ink.primary, modifier = Modifier.padding(horizontal = 22.dp, vertical = 10.dp))
     }
 }

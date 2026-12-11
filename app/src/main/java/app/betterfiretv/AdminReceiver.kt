@@ -30,6 +30,16 @@ class AdminReceiver : BroadcastReceiver() {
                 SyncEngine.get(context).restart()
             }
             "sync" -> SyncEngine.get(context).syncAll()
+            "home-alias" -> {
+                // Stock Android TV / emulator only: register as a real HOME app.
+                val on = intent.getBooleanExtra("on", true)
+                context.packageManager.setComponentEnabledSetting(
+                    android.content.ComponentName(context, "app.betterfiretv.HomeAlias"),
+                    if (on) android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+                    else android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DEFAULT,
+                    android.content.pm.PackageManager.DONT_KILL_APP,
+                )
+            }
             "export" -> {
                 // Layout/theme only (no viewing history) — for backup before updates/rollback.
                 store.flushNow()

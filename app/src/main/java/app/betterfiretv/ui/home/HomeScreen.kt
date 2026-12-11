@@ -69,6 +69,7 @@ import app.betterfiretv.ui.theme.Ink
 import app.betterfiretv.ui.theme.LocalAccent
 
 private val H_PAD = 48.dp
+private val APP_W = 156.dp
 
 @Composable
 fun HomeScreen(vm: LauncherViewModel, ui: HomeUi, perms: Permissions) {
@@ -85,106 +86,79 @@ fun HomeScreen(vm: LauncherViewModel, ui: HomeUi, perms: Permissions) {
     Box(Modifier.fillMaxSize()) {
         HeroBackdrop(vm, shownHero, ui)
 
-        LazyColumn(
-            Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(top = 36.dp, bottom = 48.dp),
-            verticalArrangement = Arrangement.spacedBy(26.dp),
-        ) {
-            item(key = "header") {
-                Row(Modifier.fillMaxWidth().padding(horizontal = H_PAD), verticalAlignment = Alignment.Top) {
-                    if (theme.showClock) Clock(theme.use24h) else Spacer(Modifier.height(1.dp))
-                    Spacer(Modifier.weight(1f))
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 8.dp)) {
-                        if (ui.inputs.isNotEmpty()) {
-                            IconPill(R.drawable.ic_input, "Inputs", { showInputs = true })
-                        }
+        Column(Modifier.fillMaxSize().padding(top = 30.dp, bottom = 24.dp)) {
+            // Top band: focused title on the left, clock + actions on the right.
+            Row(Modifier.fillMaxWidth().padding(horizontal = H_PAD), verticalAlignment = Alignment.Top) {
+                HeroInfo(shownHero, ui, Modifier.weight(1f).padding(top = 18.dp))
+                Column(horizontalAlignment = Alignment.End) {
+                    if (theme.showClock) Clock(theme.use24h)
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 10.dp)) {
+                        if (ui.inputs.isNotEmpty()) IconPill(R.drawable.ic_input, "Inputs", { showInputs = true })
                         IconPill(R.drawable.ic_apps, "Apps", { vm.screen.value = Screen.APPS })
                         IconPill(R.drawable.ic_settings, "Settings", { vm.screen.value = Screen.SETTINGS })
                     }
                 }
             }
 
-            item(key = "hero-info") {
-                HeroInfo(shownHero, ui, Modifier.padding(horizontal = H_PAD))
-            }
-
-            item(key = "continue") {
-                Column {
-                    SectionTitle("Continue watching", Modifier.padding(horizontal = H_PAD, vertical = 10.dp))
-                    if (ui.continueWatching.isEmpty()) {
-                        EmptyContinue(perms, Modifier.padding(horizontal = H_PAD), firstFocus) { vm.screen.value = Screen.SETTINGS }
-                    } else {
-                        LazyRow(
-                            contentPadding = PaddingValues(horizontal = H_PAD),
-                            horizontalArrangement = Arrangement.spacedBy(22.dp),
-                        ) {
-                            itemsIndexed(ui.continueWatching, key = { _, e -> e.id }) { i, e ->
-                                WatchCard(
-                                    entry = e,
-                                    appLabel = appLabel(e, ui),
-                                    cache = vm.artwork,
-                                    onClick = { vm.resume(e) },
-                                    onLongClick = { menuEntry = e },
-                                    width = 272.dp,
-                                    modifier = Modifier
-                                        .onFocusChanged { if (it.isFocused) hero = e }
-                                        .let { m -> if (i == 0) m.focusRequester(firstFocus) else m },
-                                )
-                            }
-                        }
+            Spacer(Modifier.weight(1f))
+            SectionTitle("Continue watching", Modifier.padding(start = H_PAD, bottom = 12.dp))
+            if (ui.continueWatching.isEmpty()) {
+                EmptyContinue(perms, Modifier.padding(horizontal = H_PAD), firstFocus) { vm.screen.value = Screen.SETTINGS }
+            } else {
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = H_PAD, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(20.dp),
+                ) {
+                    itemsIndexed(ui.continueWatching, key = { _, e -> e.id }) { i, e ->
+                        WatchCard(
+                            entry = e,
+                            appLabel = appLabel(e, ui),
+                            cache = vm.artwork,
+                            onClick = { vm.resume(e) },
+                            onLongClick = { menuEntry = e },
+                            width = 244.dp,
+                            modifier = Modifier
+                                .onFocusChanged { if (it.isFocused) hero = e }
+                                .let { m -> if (i == 0) m.focusRequester(firstFocus) else m },
+                        )
                     }
                 }
             }
 
-            item(key = "apps") {
-                Column {
-                    SectionTitle("Your apps", Modifier.padding(horizontal = H_PAD, vertical = 10.dp),
-                        trailing = if (moving != null) "◀ ▶ to move · OK to finish" else null)
-                    LazyRow(
-                        contentPadding = PaddingValues(horizontal = H_PAD),
-                        horizontalArrangement = Arrangement.spacedBy(18.dp),
-                    ) {
-                        items(ui.favorites, key = { it.packageName }) { app ->
-                            val isMoving = moving == app.packageName
-                            AppTile(
-                                app, vm.apps,
-                                onClick = { if (isMoving) moving = null else vm.launch(app) },
-                                onLongClick = { menuApp = app },
-                                highlighted = isMoving,
-                                width = 176.dp,
-                                modifier = Modifier.onPreviewKeyEvent { ev ->
-                                    if (!isMoving || ev.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
-                                    when (ev.key) {
-                                        Key.DirectionLeft -> { vm.moveFavorite(app, -1); true }
-                                        Key.DirectionRight -> { vm.moveFavorite(app, +1); true }
-                                        Key.Back, Key.Escape -> { moving = null; true }
-                                        Key.DirectionUp, Key.DirectionDown -> true
-                                        else -> false
-                                    }
-                                },
-                            )
-                        }
-                        if (demo && ui.favorites.size < 6) {
-                            items(Demo.sampleApps, key = { "sample-" + it.name }) { SampleAppTile(it, width = 176.dp) }
-                        }
-                        item(key = "add") {
-                            FocusSurface(onClick = { vm.screen.value = Screen.APPS }, modifier = Modifier.size(176.dp, 99.dp)) {
-                                Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Image(androidx.compose.ui.res.painterResource(R.drawable.ic_add), null, Modifier.size(28.dp))
-                                    Text("All apps", style = MaterialTheme.typography.bodyMedium, color = Ink.secondary)
-                                }
+            SectionTitle("Your apps", Modifier.padding(start = H_PAD, top = 14.dp, bottom = 12.dp),
+                trailing = if (moving != null) "◀ ▶ to move · OK to finish" else null)
+            LazyRow(
+                contentPadding = PaddingValues(horizontal = H_PAD, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                items(ui.favorites, key = { it.packageName }) { app ->
+                    val isMoving = moving == app.packageName
+                    AppTile(
+                        app, vm.apps,
+                        onClick = { if (isMoving) moving = null else vm.launch(app) },
+                        onLongClick = { menuApp = app },
+                        highlighted = isMoving,
+                        width = APP_W,
+                        modifier = Modifier.onPreviewKeyEvent { ev ->
+                            if (!isMoving || ev.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                            when (ev.key) {
+                                Key.DirectionLeft -> { vm.moveFavorite(app, -1); true }
+                                Key.DirectionRight -> { vm.moveFavorite(app, +1); true }
+                                Key.Back, Key.Escape -> { moving = null; true }
+                                Key.DirectionUp, Key.DirectionDown -> true
+                                else -> false
                             }
-                        }
-                    }
+                        },
+                    )
                 }
-            }
-
-            if (ui.inputs.size > 1) item(key = "inputs") {
-                Column {
-                    SectionTitle("Inputs", Modifier.padding(horizontal = H_PAD, vertical = 10.dp))
-                    LazyRow(contentPadding = PaddingValues(horizontal = H_PAD), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                        items(ui.inputs, key = { it.id }) { input ->
-                            IconPill(R.drawable.ic_input, input.label, { vm.openInput(input) })
+                if (demo && ui.favorites.size < 6) {
+                    items(Demo.sampleApps, key = { "sample-" + it.name }) { SampleAppTile(it, width = APP_W) }
+                }
+                item(key = "add") {
+                    FocusSurface(onClick = { vm.screen.value = Screen.APPS }, modifier = Modifier.size(APP_W, APP_W * 9 / 16)) {
+                        Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
+                            Image(androidx.compose.ui.res.painterResource(R.drawable.ic_add), null, Modifier.size(24.dp))
+                            Text("All apps", style = MaterialTheme.typography.bodyMedium, color = Ink.secondary)
                         }
                     }
                 }
@@ -192,17 +166,11 @@ fun HomeScreen(vm: LauncherViewModel, ui: HomeUi, perms: Permissions) {
         }
     }
 
-    LaunchedEffect(ui.loaded) { runCatching { firstFocus.requestFocus() } }
-
-    menuEntry?.let { e ->
-        ActionMenu(e.title, e.subtitle, listOf(
-            MenuAction("Resume") { vm.resume(e) },
-            MenuAction("Open ${appLabel(e, ui)}") {
-                ui.allApps.firstOrNull { it.packageName == e.packageName }?.let(vm::launch)
-            },
-            MenuAction("Remove from Continue Watching") { vm.removeFromHistory(e) },
-        ), onDismiss = { menuEntry = null })
+    // Land focus on the first card once content exists (and again when returning to Home).
+    LaunchedEffect(ui.continueWatching.isNotEmpty(), ui.loaded) {
+        repeat(5) { if (runCatching { firstFocus.requestFocus() }.isSuccess) return@LaunchedEffect; kotlinx.coroutines.delay(100) }
     }
+
     if (showInputs) {
         ActionMenu("Inputs", null, ui.inputs.map { i -> MenuAction(i.label) { vm.openInput(i) } }, onDismiss = { showInputs = false })
     }
@@ -239,13 +207,14 @@ private fun androidx.compose.foundation.layout.BoxScope.HeroBackdrop(vm: Launche
 
 @Composable
 private fun HeroInfo(e: WatchEntry?, ui: HomeUi, modifier: Modifier) {
-    Column(modifier.height(92.dp), verticalArrangement = Arrangement.Bottom) {
+    Column(modifier, verticalArrangement = Arrangement.Top) {
         if (e == null) return@Column
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(appLabel(e, ui).uppercase(), style = MaterialTheme.typography.labelLarge, color = LocalAccent.current)
-            if (Demo.isDemo(e)) SampleBadge(Modifier.padding(start = 10.dp))
+            if (Demo.isDemo(e)) SampleBadge()
+            else Text(appLabel(e, ui).uppercase(), style = MaterialTheme.typography.labelLarge, color = LocalAccent.current)
         }
-        Text(e.title, style = MaterialTheme.typography.displayMedium, color = Ink.primary, maxLines = 1)
+        Text(e.title, style = MaterialTheme.typography.displayMedium, color = Ink.primary, maxLines = 1,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp, bottom = 4.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             val remaining = if (e.durationMs > 0) ((e.durationMs - e.positionMs) / 60_000).coerceAtLeast(1) else null
             Text(listOfNotNull(e.subtitle, remaining?.let { "$it min left" }).joinToString("   ·   "),
@@ -257,7 +226,7 @@ private fun HeroInfo(e: WatchEntry?, ui: HomeUi, modifier: Modifier) {
 
 @Composable
 private fun EmptyContinue(perms: Permissions, modifier: Modifier, focus: FocusRequester, openSettings: () -> Unit) {
-    FocusSurface(onClick = openSettings, modifier = modifier.width(560.dp).height(140.dp).focusRequester(focus), scale = 1.03f) {
+    FocusSurface(onClick = openSettings, modifier = modifier.width(520.dp).height(137.dp).focusRequester(focus), scale = 1.03f) {
         Column(Modifier.padding(24.dp).align(Alignment.CenterStart)) {
             Text("Nothing to continue yet", style = MaterialTheme.typography.titleLarge, color = Ink.primary)
             Text(
