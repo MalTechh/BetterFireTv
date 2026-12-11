@@ -67,6 +67,7 @@ class SyncEngine private constructor(private val context: Context) {
             key = Household.key(code)
             val ss = ServerSocket(0).also { server = it }
             running.value = true
+            Log.i(TAG, "listening on port ${ss.localPort}")
             register(ss.localPort)
             discover()
             acceptLoop(ss)

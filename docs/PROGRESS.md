@@ -18,20 +18,20 @@ Legend: ✅ verified · 🧪 emulator/unit-tested only · ⏳ needs physical TV 
 | Plex link + continue watching | ⏳ | Needs a Plex account/server |
 | Watch Next probe | 🧪 "Available" on emulator | Fire OS unknown |
 | HDMI inputs | ⏳ | The emulator has none |
-| LAN sync | 🧪 merge/crypto unit tests | Two-device test pending |
+| LAN sync | 🧪 unit tests + emulator ↔ `tools/dev/sync_peer.py` (independent Python implementation of the protocol) | TV merged the peer's layout/theme/history and replied with merged state ✔; wrong household code rejected ✔. Real two-TV + mDNS discovery test pending |
 | tools/bftv install/setup/status/restore-stock/demo/screenshot | 🧪 on emulator | |
 | tools/bftv perf, rollback | ⏳ / partly | |
 | True default HOME on Fire OS | ❌ | Blocked by Amazon; would require root |
 
 ## Tests
-19 JVM/Robolectric tests (`./gradlew testDebugUnitTest`): sync merge laws, hybrid clock, household crypto, continue-watching assembly, capture heuristics, redirect guard.
+20 JVM/Robolectric tests (`./gradlew testDebugUnitTest`): sync merge laws, hybrid clock, household crypto, continue-watching assembly, capture heuristics, redirect guard.
 
 ## Measurements
 None on real hardware yet. The emulator can't speak to TV performance (it runs under software emulation). Release APK: 1.2 MB.
 
 ## Next steps
 1. **Physical session #1 (~15 min):** enable ADB, `connect`, `install`, `setup`, press Home, play something in 2–3 apps, run `perf measure`, then `dumpsys media_session` to see which apps publish metadata. See `docs/PHYSICAL_TESTING.md`.
-3. Two-emulator sync test (needs KVM; see dev notes in CLAUDE.md).
+3. Real mDNS discovery between two devices (needs two TVs, or KVM for two emulators).
 4. Self-update from GitHub Releases inside the app; CI build of a signed release.
 5. Baseline profile generation for faster cold start; measure on the TV.
 6. Custom background image picker (currently only via file path in state).

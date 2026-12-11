@@ -163,8 +163,7 @@ fun EntryArtwork(entry: WatchEntry, art: ImageBitmap?, appLabel: String, modifie
         } else {
             // Typographic fallback: brand-tinted gradient with the title.
             val demo = Demo.art[entry.id]
-            val c1 = demo?.let { Color(it.from) } ?: KnownApps.service(entry.packageName)?.let { Color(it.color).copy(alpha = 0.55f) } ?: Color(0xFF1B2030)
-            val c2 = demo?.let { Color(it.to) } ?: Color(0xFF0C0E16)
+            val (c2, c1) = demo?.let { Color(it.from) to Color(it.to) } ?: fallbackGradient(entry)
             Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(c2, c1))))
             Column(Modifier.align(Alignment.BottomStart).padding(16.dp).padding(bottom = 14.dp)) {
                 if (!Demo.isDemo(entry)) Text(appLabel.uppercase(), style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = 0.7f))
@@ -183,4 +182,14 @@ fun ProgressBar(progress: Float, modifier: Modifier = Modifier) {
     Box(modifier.height(4.dp).clip(RoundedCornerShape(2.dp)).background(Color.White.copy(alpha = 0.25f))) {
         Box(Modifier.fillMaxWidth(progress).height(4.dp).background(LocalAccent.current))
     }
+}
+
+/** Stable, tasteful two-tone gradient for items without artwork: brand colour when known, else hashed hue. */
+private fun fallbackGradient(e: WatchEntry): Pair<Color, Color> {
+    KnownApps.service(e.packageName)?.let { return Color(0xFF0C0E16) to Color(it.color).copy(alpha = 0.75f) }
+    val h = ((e.packageName + e.title).hashCode().toLong() and 0xffff) % 360
+    val hsv = floatArrayOf(h.toFloat(), 0.55f, 0.55f)
+    val accent = Color(android.graphics.Color.HSVToColor(hsv))
+    val deep = Color(android.graphics.Color.HSVToColor(floatArrayOf((h + 40f) % 360, 0.6f, 0.16f)))
+    return deep to accent
 }

@@ -45,4 +45,12 @@ class ContinueWatchingTest {
         assertFalse(MediaCapture.isFinished(base.copy(durationMs = 1000_000, positionMs = 500_000)))
         assertEquals(MediaCapture.id("p", "Title"), MediaCapture.id("p", "title"))
     }
+
+    @Test fun idleSessionsDoNotRestamp() {
+        val old = e("x", "p", "T", 100).copy(positionMs = 60_000)
+        assertFalse(MediaCapture.isMeaningfulUpdate(old, old.copy(positionMs = 61_000), playing = false))
+        assertTrue(MediaCapture.isMeaningfulUpdate(old, old.copy(positionMs = 61_000), playing = true))
+        assertTrue(MediaCapture.isMeaningfulUpdate(old, old.copy(positionMs = 300_000), playing = false))
+        assertTrue(MediaCapture.isMeaningfulUpdate(null, old, playing = false))
+    }
 }

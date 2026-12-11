@@ -112,6 +112,8 @@ class MediaListenerService : NotificationListenerService() {
             )
             if (MediaCapture.isNoise(entry)) return
             if (MediaCapture.isFinished(entry)) { store.removeHistory(entry.id); return }
+            val existing = store.state.value.synced.history[entry.id]
+            if (!MediaCapture.isMeaningfulUpdate(existing, entry, ps.state == PlaybackState.STATE_PLAYING)) return
             lastWrite = now
             MediaSessions.remember(c.packageName, c.sessionActivity)
             store.upsertHistory(entry)

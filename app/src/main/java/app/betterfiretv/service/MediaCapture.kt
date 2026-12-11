@@ -37,6 +37,16 @@ object MediaCapture {
     /** Ads/previews/trailers (< 2 min known duration) are not "continue watching". */
     fun isNoise(e: WatchEntry): Boolean = e.durationMs in 1 until 120_000
 
+    /**
+     * Avoids re-stamping an item as "just watched" when a paused/idle session is merely
+     * re-observed (e.g. after the listener reconnects). Playing, or a moved position, counts.
+     */
+    fun isMeaningfulUpdate(existing: WatchEntry?, next: WatchEntry, playing: Boolean): Boolean {
+        if (existing == null || existing.deleted) return true
+        if (playing) return true
+        return kotlin.math.abs(existing.positionMs - next.positionMs) > 5_000 || existing.subtitle != next.subtitle
+    }
+
     /** Watched to (nearly) the end: drop it from continue-watching. */
     fun isFinished(e: WatchEntry): Boolean = e.durationMs > 0 && e.positionMs > e.durationMs * 0.95
 }
