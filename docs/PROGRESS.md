@@ -31,6 +31,14 @@ Legend: ✅ verified · 🧪 emulator/unit-tested only · ⏳ needs physical TV 
 ## Measurements
 None on real hardware yet. The emulator can't speak to TV performance (it runs under software emulation). Release APK: 1.2 MB.
 
+## Added 2026-12-10 (evening)
+- `tools/bftv session start|check|end`: one-command test sessions with a verified full revert (emulator-tested). This fixed a `restore-stock` bug that aborted when BetterFireTV was the only accessibility service.
+- `tools/bftv diag`: local diagnostics snapshot (media sessions, packages, settings, logs) in git-ignored `device-captures/`.
+- In-app Home latency measurement (`BFTV/Home: visible Nms after Home`).
+- Own-photo backgrounds (`tools/bftv background <img>`).
+- First-run welcome/checklist screen. **Removable:** set `Onboarding.ENABLED = false`, or delete `ui/onboarding/` and the marked block in `ui/Root.kt`.
+- Polish: warning pill when the Home button is paused or not set up, hint when "Your apps" is empty, grey (not red) dots for optional items.
+
 ## Next steps
 1. **Physical session #1 (~15 min):** enable ADB, `connect`, `install`, `setup`, press Home, play something in 2–3 apps, run `perf measure`, then `dumpsys media_session` to see which apps publish metadata. See `docs/PHYSICAL_TESTING.md`.
 3. Real mDNS discovery between two devices (needs two TVs, or KVM for two emulators).

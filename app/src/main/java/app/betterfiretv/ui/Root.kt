@@ -29,6 +29,14 @@ fun Root(vm: LauncherViewModel) {
     BftvTheme(accent = Color(theme.accent)) {
         Box(Modifier.fillMaxSize()) {
             LauncherBackground(theme)
+            // --- Onboarding (removable: see ui/onboarding/WelcomeScreen.kt) ---
+            if (app.betterfiretv.ui.onboarding.Onboarding.shouldShow(ui)) {
+                app.betterfiretv.ui.onboarding.WelcomeScreen(ui, perms,
+                    onDone = { vm.store.updateLocal { it.copy(welcomeSeen = true) } },
+                    onSettings = { vm.store.updateLocal { it.copy(welcomeSeen = true) }; vm.screen.value = Screen.SETTINGS })
+                return@Box
+            }
+            // --- end onboarding ---
             AnimatedContent(
                 targetState = screen,
                 transitionSpec = { fadeIn(tween(160)) togetherWith fadeOut(tween(120)) },

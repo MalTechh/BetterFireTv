@@ -62,7 +62,8 @@ fun presetFor(id: String) = Backgrounds.firstOrNull { it.id == id } ?: Backgroun
 
 @Composable
 fun LauncherBackground(theme: ThemePrefs, modifier: Modifier = Modifier) {
-    val custom: ImageBitmap? by produceState<ImageBitmap?>(null, theme.customImage) {
+    val stamp = theme.customImage?.let { File(it).lastModified() } ?: 0L
+    val custom: ImageBitmap? by produceState<ImageBitmap?>(null, theme.customImage, stamp) {
         value = theme.customImage?.let { path ->
             withContext(Dispatchers.IO) {
                 runCatching {
@@ -80,7 +81,7 @@ fun LauncherBackground(theme: ThemePrefs, modifier: Modifier = Modifier) {
     }
     Box(modifier.fillMaxSize()) {
         val img = custom
-        if (img != null && theme.background == "custom") {
+        if (img != null && theme.background == CustomBackground.ID) {
             Image(img, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         } else {
             val p = presetFor(theme.background)

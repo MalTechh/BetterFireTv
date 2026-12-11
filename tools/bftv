@@ -83,6 +83,15 @@ Install & lifecycle
   restore-stock          Turn off everything BetterFireTV enabled; Amazon home is back. App stays installed.
   uninstall              restore-stock, then remove BetterFireTV completely
 
+Test sessions
+  session start          Snapshot + measure + install + setup, then prints what to do on the TV
+  session check          While testing: which apps report playback, Home-button timing, crashes
+  session end [--keep]   Undo everything (uninstalls unless --keep) and verify the TV is back to normal
+  diag [label]           Save a diagnostics snapshot to device-captures/ (local only)
+
+Personalise
+  background <image>     Use your own photo as the background (with 'all' for every TV)
+
 Multi-TV
   pair <CODE>            Join this TV to a household (code from Settings › Sync on another TV)
   all <command> [args]   Run a command on every connected TV
@@ -203,13 +212,15 @@ cmd_restore_stock() {
   require_device
   local a11y; a11y=$(svc_a11y)
   local cur; cur=$(sh_ settings get secure enabled_accessibility_services)
-  local new; new=$(echo "$cur" | tr ':' '\n' | grep -v "^$a11y$" | grep -v '^null$' | paste -sd: -)
+  local new; new=$(echo "$cur" | tr ':' '\n' | { grep -v -e "^$a11y$" -e '^null$' -e '^$' || true; } | paste -sd: -)
   if [ -n "$new" ]; then sh_ settings put secure enabled_accessibility_services "$new" >/dev/null
   else sh_ settings delete secure enabled_accessibility_services >/dev/null; fi
   sh_ cmd notification disallow_listener "$(svc_media)" >/dev/null 2>&1 || true
   sh_ pm revoke "$PKG" android.permission.READ_TV_LISTINGS >/dev/null 2>&1 || true
   sh_ pm revoke "$PKG" android.permission.WRITE_SECURE_SETTINGS >/dev/null 2>&1 || true
   if is_fire_tv; then sh_ am start -a android.intent.action.MAIN -c android.intent.category.HOME -p "$AMAZON_HOME" >/dev/null 2>&1 || true; fi
+  local j; j="$(device_dir)/journal"
+  if [ -f "$j" ]; then { grep -v '^setting ' "$j" || true; } > "$j.tmp"; mv "$j.tmp" "$j"; fi
   say "Stock Fire TV home restored. BetterFireTV is still installed and can be opened from Your Apps."
 }
 
@@ -271,6 +282,126 @@ cmd_emulator_home() {
 
 cmd_logs() { require_device; adb_ logcat -v brief -s 'BFTV/Home' 'BFTV/Media' 'BFTV/Sync' 'BFTV/State' 'BFTV/Admin' 'BFTV/WatchNext' AndroidRuntime; }
 
+
+# --- diagnostics & test sessions ---------------------------------------------------------
+
+capture_root() { local d="$ROOT/device-captures/${SERIAL//[:\/]/_}"; mkdir -p "$d"; echo "$d"; }
+
+# Which apps publish media sessions with a title (prints yes/no, never the titles).
+media_summary() {
+  sh_ dumpsys media_session | awk '
+    /package=/ { split($0,a,"package="); split(a[2],b," "); pkg=b[1] }
+    /metadata:/ { has = ($0 ~ /description=null/ || $0 ~ /size=0/) ? "no title" : "title + info"; print "  " pkg ": " has }
+  ' | sort -u
+}
+
+cmd_diag() {
+  require_device
+  local label="${1:-snapshot}" d; d="$(capture_root)/$(date +%Y%m%d-%H%M%S)-$label"; mkdir -p "$d"
+  { for p in ro.product.model ro.product.manufacturer ro.build.version.name ro.build.version.sdk ro.build.version.release ro.build.display.id; do
+      echo "$p=$(sh_ getprop $p)"; done; } > "$d/props.txt"
+  sh_ pm list packages -s | sed 's/package://' | sort > "$d/packages-system.txt"
+  sh_ pm list packages -3 | sed 's/package://' | sort > "$d/packages-user.txt"
+  sh_ pm list packages -d | sed 's/package://' | sort > "$d/packages-disabled.txt"
+  sh_ dumpsys media_session > "$d/media_session.txt" 2>&1 || true
+  sh_ dumpsys meminfo > "$d/meminfo.txt" 2>&1 || true
+  sh_ dumpsys accessibility > "$d/accessibility.txt" 2>&1 || true
+  { for k in enabled_accessibility_services accessibility_enabled enabled_notification_listeners; do echo "secure $k=$(sh_ settings get secure $k)"; done
+    for k in window_animation_scale transition_animation_scale animator_duration_scale; do echo "global $k=$(sh_ settings get global $k)"; done; } > "$d/settings.txt"
+  adb_ logcat -d -v time 2>/dev/null | grep -E "BFTV/|app\.betterfiretv|FATAL" > "$d/logcat-bftv.txt" || true
+  echo "$d"
+}
+
+redirect_timings() { # measured in-app: Amazon home appearing -> BetterFireTV visible
+  adb_ logcat -d 2>/dev/null | tr -d '\r' | sed -n 's/.*BFTV\/Home.*visible \([0-9]*\)ms after Home.*/  Home -> BetterFireTV: \1 ms/p'
+}
+
+session_apk() {
+  local a; a=$(ls -t "$ROOT"/dist/BetterFireTV-*.apk 2>/dev/null | head -1)
+  if [ -z "$a" ]; then
+    say "Building release APK..." >&2
+    (cd "$ROOT" && ./gradlew -q assembleRelease) >&2
+    a="$ROOT/app/build/outputs/apk/release/app-release.apk"
+  fi
+  echo "$a"
+}
+
+session_instructions() {
+  echo
+  echo "${c_ok}Ready.${c_off} On the TV, with the remote:"
+  echo "  1. You should see the Welcome screen -> choose 'Get started'."
+  echo "  2. Press Home 3 times (a few seconds apart). Does Amazon's home flash first? For how long?"
+  echo "  3. Open 2-3 apps you use (Netflix, YouTube, Plex...). Play something ~1 minute in each, then press Home."
+  echo "     At least once, WHILE something is playing, run:   tools/bftv session check"
+  echo "  4. Turn the TV off with the remote, wait 10 seconds, turn it on. Which home appears?"
+  echo "  5. When done:   tools/bftv session end     (puts the TV back exactly as before)"
+}
+
+cmd_session() {
+  local sub="${1:-}"; shift || true
+  require_device
+  local marker; marker="$(device_dir)/session"
+  case "$sub" in
+    start)
+      say "Test session starting on $(sh_ getprop ro.product.model)"
+      cmd_info; echo
+      say "1/5 Snapshot of the TV before anything changes"
+      cmd_diag before > "$marker"
+      say "2/5 Measuring speed before install"
+      cmd_perf measure "session-before" | grep -E "mem_available|loadavg|amazon_home|anim" || true
+      say "3/5 Installing BetterFireTV"
+      local apk; apk=$(session_apk)
+      PKG="app.betterfiretv"
+      if ! adb_ install -r "$apk" 2>&1 | tr -d '\r' | grep -q Success; then
+        warn "Existing copy is signed differently; replacing it"
+        adb_ uninstall "$PKG" >/dev/null 2>&1 || true
+        adb_ install "$apk" | tr -d '\r' | tail -1
+      fi
+      say "4/5 Turning on Home button + continue watching"
+      cmd_setup | sed 's/^/    /'
+      admin --es cmd demo --ez on false >/dev/null
+      say "5/5 Measuring BetterFireTV speed"
+      cmd_perf measure "session-installed" | grep -E "bftv_cold|bftv_pss|mem_available" || true
+      adb_ logcat -c 2>/dev/null || true
+      sh_ am start -n "$PKG/app.betterfiretv.MainActivity" >/dev/null
+      session_instructions
+      ;;
+    check)
+      local d; d=$(cmd_diag check)
+      echo "Captured: $d"
+      echo "Apps reporting playback right now:"; media_summary | grep . || echo "  (none)"
+      echo "Home button timing:"; redirect_timings | tail -5 | grep . || echo "  (no Home presses seen yet)"
+      echo -n "BetterFireTV: "; admin --es cmd status | sed -n 's/.*data="\(.*\)"/\1/p'
+      if grep -q FATAL "$d/logcat-bftv.txt"; then warn "A crash was logged - details in $d/logcat-bftv.txt"; fi
+      ;;
+    end)
+      say "Putting the TV back to how it was"
+      cmd_diag end >/dev/null || true
+      cmd_perf revert >/dev/null || true
+      if [ "${1:-}" = "--keep" ]; then cmd_restore_stock; else cmd_uninstall; fi
+      rm -f "$marker"
+      echo
+      local a11y; a11y=$(sh_ settings get secure enabled_accessibility_services)
+      if [[ "$a11y" == *betterfiretv* ]]; then warn "Home redirect still listed - run: tools/bftv restore-stock"
+      else say "Verified: Home button is back to Amazon's home."; fi
+      if [ "${1:-}" != "--keep" ] && [ -n "$(sh_ pm list packages app.betterfiretv)" ]; then warn "BetterFireTV still installed"; fi
+      say "Done. Your TV is back to normal. (ADB debugging can stay on or be turned off.)"
+      ;;
+    *) die "usage: bftv session start | check | end [--keep]";;
+  esac
+}
+
+cmd_background() {
+  require_device
+  local img="${1:-}"; [ -f "$img" ] || die "usage: bftv background <image.jpg|png>"
+  local ext="${img##*.}"
+  sh_ am start -n "$PKG/app.betterfiretv.MainActivity" >/dev/null  # makes sure the app's folder exists
+  sleep 2
+  adb_ push "$img" "/sdcard/Android/data/$PKG/files/background-import.$ext" >/dev/null 2>&1
+  local r; r=$(admin --es cmd background | sed -n 's/.*data="\(.*\)"/\1/p')
+  if [[ "$r" == /* ]]; then say "Background set to your photo (switch anytime in Settings > Background)"; else die "Import failed: $r"; fi
+}
+
 # --- performance ------------------------------------------------------------------------
 
 # Conservative: background telemetry/ads/ambient only. Never touches launcher, settings,
@@ -294,22 +425,24 @@ cmd_perf() {
   local dir; dir=$(device_dir)
   case "$sub" in
     measure)
-      local label="${1:-$(date +%Y%m%d-%H%M)}" out="$dir/perf-$label.txt"
+      local label="${1:-$(date +%Y%m%d-%H%M)}"; local out="$dir/perf-$label.txt"
       {
         echo "# $label  $(sh_ getprop ro.product.model)  $(sh_ getprop ro.build.version.name)"
         echo "mem_available_mb $(sh_ cat /proc/meminfo | awk '/MemAvailable/{print int($2/1024)}')"
-        echo "loadavg $(sh_ cat /proc/loadavg | cut -d' ' -f1-3)"
+        echo "loadavg $(sh_ uptime | sed 's/.*load average: //')"
         echo "anim_scale $(sh_ settings get global window_animation_scale)"
-        for i in 1 2 3; do echo "bftv_cold_start_ms $(launch_ms "$PKG/app.betterfiretv.MainActivity" "$PKG")"; done
+        if [ -n "$(installed_apk_version)" ]; then
+          for i in 1 2 3; do echo "bftv_cold_start_ms $(launch_ms "$PKG/app.betterfiretv.MainActivity" "$PKG")"; done
+        fi
         if is_fire_tv; then
           local amz; amz=$(sh_ cmd package resolve-activity --brief -c android.intent.category.HOME "$AMAZON_HOME" 2>/dev/null | tail -1)
           [ -n "$amz" ] && echo "amazon_home_start_ms $(sh_ am start -W -n "$amz" | awk -F': ' '/TotalTime/{print $2}')"
         fi
-        echo "bftv_pss_kb $(sh_ dumpsys meminfo "$PKG" | awk '/TOTAL/{print $2; exit}')"
+        [ -n "$(installed_apk_version)" ] && echo "bftv_pss_kb $(sh_ dumpsys meminfo "$PKG" | awk '/TOTAL/{print $2; exit}')"
         echo "## top processes by PSS"
         sh_ dumpsys meminfo | sed -n '/Total PSS by process/,/Total PSS by OOM/p' | head -14
       } | tee "$out"
-      sh_ am start -n "$PKG/app.betterfiretv.MainActivity" >/dev/null
+      [ -n "$(installed_apk_version)" ] && sh_ am start -n "$PKG/app.betterfiretv.MainActivity" >/dev/null
       say "Saved $out (stays on this computer)";;
     apply)
       for k in window_animation_scale transition_animation_scale animator_duration_scale; do
@@ -361,6 +494,9 @@ case "$c" in
   uninstall) cmd_uninstall;;
   pair) cmd_pair "$@";;
   all) cmd_all "$@";;
+  session) cmd_session "$@";;
+  diag) d=$(cmd_diag "$@"); say "Saved $d (stays on this computer, never committed)";;
+  background) cmd_background "$@";;
   perf) cmd_perf "$@";;
   demo) cmd_demo "$@";;
   screenshot) cmd_screenshot "$@";;

@@ -30,6 +30,12 @@ class AdminReceiver : BroadcastReceiver() {
                 SyncEngine.get(context).restart()
             }
             "sync" -> SyncEngine.get(context).syncAll()
+            "background" -> {
+                val path = app.betterfiretv.ui.theme.CustomBackground.import(context)
+                if (path != null) store.updateTheme { it.copy(background = app.betterfiretv.ui.theme.CustomBackground.ID, customImage = path) }
+                resultData = path ?: "no image found"
+            }
+            "welcome" -> store.updateLocal { it.copy(welcomeSeen = !intent.getBooleanExtra("on", true)) }
             "home-alias" -> {
                 // Stock Android TV / emulator only: register as a real HOME app.
                 val on = intent.getBooleanExtra("on", true)

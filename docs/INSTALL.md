@@ -16,6 +16,9 @@ tools/bftv setup                 # Home-button redirect + continue-watching capt
 ```
 Press Home on the remote. BetterFireTV appears.
 
+## Your own photo as the background
+`tools/bftv background ~/Pictures/photo.jpg` (or `tools/bftv all background ...` for every TV). Switch between photo and presets in Settings › Background.
+
 ## Updating
 `tools/bftv install` again. The previous version is kept on your computer for rollback, and the layout is backed up first.
 

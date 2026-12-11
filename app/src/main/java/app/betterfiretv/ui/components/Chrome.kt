@@ -101,6 +101,11 @@ fun ActionMenu(title: String, subtitle: String? = null, actions: List<MenuAction
 }
 
 @Composable
-fun StatusDot(ok: Boolean, modifier: Modifier = Modifier) {
-    Box(modifier.size(10.dp).background(if (ok) androidx.compose.ui.graphics.Color(0xFF4ADE80) else androidx.compose.ui.graphics.Color(0xFFF87171), CircleShape))
+fun StatusDot(ok: Boolean?, modifier: Modifier = Modifier) {
+    val c = when (ok) {
+        true -> androidx.compose.ui.graphics.Color(0xFF4ADE80)
+        false -> androidx.compose.ui.graphics.Color(0xFFF87171)
+        null -> androidx.compose.ui.graphics.Color(0x66FFFFFF) // optional / not set up
+    }
+    Box(modifier.size(10.dp).background(c, CircleShape))
 }

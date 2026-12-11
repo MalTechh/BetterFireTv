@@ -84,6 +84,8 @@ data class LocalState(
     /** Record playback from media sessions into continue-watching. */
     val captureMediaSessions: Boolean = true,
     val lastClock: Long = 0,
+    /** First-run welcome screen dismissed (feature is removable: ui/onboarding). */
+    val welcomeSeen: Boolean = false,
 )
 
 @Serializable

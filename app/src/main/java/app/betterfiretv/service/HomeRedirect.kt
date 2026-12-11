@@ -61,14 +61,21 @@ object HomeRedirect {
             p.edit().putString("pending", "").putLong("bypassUntil", t + BACKOFF_MS).putBoolean("backedOff", true).commit()
             return false
         }
-        p.edit().putString("pending", (attempts + t).joinToString(",")).commit()
+        p.edit().putString("pending", (attempts + t).joinToString(",")).putLong("lastRedirect", t).commit()
         return true
     }
 
     /** Called by MainActivity once it is visible. */
     fun onLauncherShown(c: Context) {
-        prefs(c).edit().putString("pending", "").apply()
+        val p = prefs(c)
+        val since = now() - p.getLong("lastRedirect", 0)
+        // Measured latency from Amazon home appearing to BetterFireTV being visible.
+        if (since in 0..15_000) android.util.Log.i("BFTV/Home", "visible ${since}ms after Home")
+        p.edit().putString("pending", "").putLong("lastRedirect", 0).apply()
     }
+
+    /** Guard currently pausing redirection (shown as a hint on Home). */
+    fun isBackedOff(c: Context) = prefs(c).getBoolean("backedOff", false) && isBypassed(c)
 
     /** True if the guard tripped since the user last looked (surfaced in Settings). */
     fun consumeBackedOff(c: Context): Boolean {

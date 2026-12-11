@@ -52,6 +52,7 @@ import app.betterfiretv.ui.components.SectionTitle
 import app.betterfiretv.ui.components.StatusDot
 import app.betterfiretv.ui.theme.Accents
 import app.betterfiretv.ui.theme.Backgrounds
+import app.betterfiretv.ui.theme.CustomBackground
 import app.betterfiretv.ui.theme.Ink
 import app.betterfiretv.ui.theme.LocalAccent
 import app.betterfiretv.ui.theme.presetFor
@@ -78,9 +79,15 @@ fun SettingsScreen(vm: LauncherViewModel, ui: HomeUi, perms: Permissions) {
 
         item { Header("Appearance") }
         item {
-            Row_("Background", presetFor(theme.background).name, Modifier.focusRequester(first)) {
-                val i = Backgrounds.indexOfFirst { it.id == theme.background }
-                vm.store.updateTheme { it.copy(background = Backgrounds[(i + 1) % Backgrounds.size].id) }
+            val ctx = vm.getApplication<android.app.Application>()
+            val hasPhoto = CustomBackground.exists(ctx)
+            val ids = Backgrounds.map { it.id } + if (hasPhoto) listOf(CustomBackground.ID) else emptyList()
+            val name = if (theme.background == CustomBackground.ID && hasPhoto) "Your photo" else presetFor(theme.background).name
+            Row_("Background", name + if (!hasPhoto) "  ·  add your own photo with tools/bftv background" else "",
+                Modifier.focusRequester(first)) {
+                val i = ids.indexOf(theme.background)
+                val next = ids[(i + 1) % ids.size]
+                vm.store.updateTheme { it.copy(background = next, customImage = if (next == CustomBackground.ID) CustomBackground.file(ctx).absolutePath else it.customImage) }
             }
         }
         item {
@@ -136,7 +143,7 @@ fun SettingsScreen(vm: LauncherViewModel, ui: HomeUi, perms: Permissions) {
         item {
             val plex = local.plex
             Row_("Plex", if (plex?.serverName != null) "Linked to ${plex.serverName}" else "Not linked — select to link with plex.tv/link",
-                status = plex?.serverName != null) { dialog = if (plex?.serverName != null) "plex-unlink" else "plex" }
+                status = if (plex?.serverName != null) true else null) { dialog = if (plex?.serverName != null) "plex-unlink" else "plex" }
         }
         item {
             Row_("Android TV Watch Next", when (perms.watchNext) {

@@ -93,6 +93,9 @@ fun HomeScreen(vm: LauncherViewModel, ui: HomeUi, perms: Permissions) {
                 Column(horizontalAlignment = Alignment.End) {
                     if (theme.showClock) Clock(theme.use24h)
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 10.dp)) {
+                        homeIssue(vm, ui, perms)?.let { msg ->
+                            WarningPill(msg) { vm.screen.value = Screen.SETTINGS }
+                        }
                         if (ui.inputs.isNotEmpty()) IconPill(R.drawable.ic_input, "Inputs", { showInputs = true })
                         IconPill(R.drawable.ic_apps, "Apps", { vm.screen.value = Screen.APPS })
                         IconPill(R.drawable.ic_settings, "Settings", { vm.screen.value = Screen.SETTINGS })
@@ -150,6 +153,14 @@ fun HomeScreen(vm: LauncherViewModel, ui: HomeUi, perms: Permissions) {
                             }
                         },
                     )
+                }
+                if (ui.favorites.isEmpty() && !demo) {
+                    item(key = "hint") {
+                        Box(Modifier.size(APP_W * 2 + 16.dp, APP_W * 9 / 16), contentAlignment = Alignment.CenterStart) {
+                            Text("Pin apps here: open All apps, hold OK on an app, choose \"Add to home\".",
+                                style = MaterialTheme.typography.bodyMedium, color = Ink.tertiary, modifier = Modifier.padding(end = 8.dp))
+                        }
+                    }
                 }
                 if (demo && ui.favorites.size < 6) {
                     items(Demo.sampleApps, key = { "sample-" + it.name }) { SampleAppTile(it, width = APP_W) }
@@ -235,5 +246,28 @@ private fun EmptyContinue(perms: Permissions, modifier: Modifier, focus: FocusRe
                 style = MaterialTheme.typography.bodyMedium, color = Ink.secondary, modifier = Modifier.padding(top = 6.dp),
             )
         }
+    }
+}
+
+/** A short note when the Home button isn't working as intended; null when all is well. */
+private fun homeIssue(vm: LauncherViewModel, ui: HomeUi, perms: Permissions): String? {
+    val ctx = vm.getApplication<android.app.Application>()
+    return when {
+        !ui.state.local.homeRedirect -> null // user turned it off on purpose
+        app.betterfiretv.service.HomeRedirect.isBackedOff(ctx) -> "Home button paused"
+        !perms.homeRedirect && isFireTv(ctx) -> "Home button not set up"
+        else -> null
+    }
+}
+
+private fun isFireTv(c: android.content.Context) =
+    runCatching { c.packageManager.getPackageInfo(KnownApps.AMAZON_LAUNCHER, 0); true }.getOrDefault(false)
+
+@Composable
+private fun WarningPill(text: String, onClick: () -> Unit) {
+    FocusSurface(onClick = onClick, shape = RoundedCornerShape(50), scale = 1.1f, glow = false,
+        container = Color(0x33F59E0B)) {
+        Text("⚠  $text", style = MaterialTheme.typography.titleMedium, color = Color(0xFFFCD34D),
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp))
     }
 }
