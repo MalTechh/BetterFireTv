@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- TEST FIXTURE for emulators only: mimics the package/activity name of Fire OS's home
+     screen so BetterFireTV's Home-redirect logic can be exercised without a Fire TV. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application android:label="Fake Fire TV Home (test fixture)" android:theme="@android:style/Theme.Material.NoActionBar">
+        <activity android:name=".ui.HomeActivity_vNext" android:exported="true" android:launchMode="singleTask">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.HOME" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

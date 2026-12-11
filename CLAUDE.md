@@ -13,3 +13,7 @@ Read `docs/PROGRESS.md` first (status + next steps), then `docs/FEASIBILITY.md` 
 - Never commit credentials, keystores, Plex tokens, household codes, or real viewing data. Screenshots come only from emulators with SAMPLE content.
 - Mark anything not tested on a real TV as unvalidated (PROGRESS.md matrix).
 - The user's Proxmox home server (`proxmox` SSH alias) is available. Ask before destructive changes.
+
+## Emulator test fixtures (never install on real TVs)
+- `fixtures/player`: publishes a MediaSession (`am start -n fixture.player/.PlayerActivity --es title X --el pos MS --el dur MS [--es state paused]`).
+- `fixtures/fakehome`: package `com.amazon.tv.launcher` with `.ui.HomeActivity_vNext`, used to test the Home redirect. On the emulator the Google TV launcher was disabled (`pm disable-user com.google.android.tvlauncher`) so the stub becomes the system home.

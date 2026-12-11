@@ -30,17 +30,40 @@ class MediaListenerService : NotificationListenerService() {
         onSessions(list.orEmpty())
     }
 
+    private val main = android.os.Handler(android.os.Looper.getMainLooper())
+    private var attached = false
+    private var attempts = 0
+
     override fun onListenerConnected() {
+        instance = this
+        attempts = 0
+        attach()
+    }
+
+    /**
+     * Right after access is granted, MediaSessionService can still reject us for a moment
+     * (race with the settings write), so retry a few times with backoff.
+     */
+    fun attach() {
+        if (attached) return
         val m = getSystemService(MediaSessionManager::class.java) ?: return
         msm = m
         val me = ComponentName(this, MediaListenerService::class.java)
-        runCatching {
+        try {
             m.addOnActiveSessionsChangedListener(sessionsListener, me)
+            attached = true
             onSessions(m.getActiveSessions(me))
-        }.onFailure { Log.w(TAG, "media sessions unavailable", it) }
+            Log.i(TAG, "watching media sessions")
+        } catch (e: SecurityException) {
+            if (attempts++ < 5) main.postDelayed({ attach() }, 2000L shl attempts)
+            else Log.w(TAG, "media sessions unavailable: ${e.message}")
+        }
     }
 
     override fun onListenerDisconnected() {
+        instance = null
+        attached = false
+        main.removeCallbacksAndMessages(null)
         runCatching { msm?.removeOnActiveSessionsChangedListener(sessionsListener) }
         tracked.values.forEach { it.release() }
         tracked.clear()
@@ -96,5 +119,9 @@ class MediaListenerService : NotificationListenerService() {
         }
     }
 
-    companion object { private const val TAG = "BFTV/Media" }
+    companion object {
+        private const val TAG = "BFTV/Media"
+        @Volatile var instance: MediaListenerService? = null
+            private set
+    }
 }

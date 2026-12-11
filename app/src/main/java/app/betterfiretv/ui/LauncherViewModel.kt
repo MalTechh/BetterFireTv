@@ -103,6 +103,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     /** Called whenever the launcher becomes visible. Cheap; remote work is rate-limited. */
     fun onResume() {
         HomeRedirect.onLauncherShown(ctx)
+        MediaListenerService.instance?.attach()
         refreshPermissions()
         inputs.value = TvInputs.list(ctx)
         val now = System.currentTimeMillis()
