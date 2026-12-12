@@ -21,6 +21,7 @@ import app.betterfiretv.integrations.ArtworkCache
  * once a minute during playback.
  */
 class MediaListenerService : NotificationListenerService() {
+
     private var msm: MediaSessionManager? = null
     private val tracked = HashMap<SessionKey, Tracker>()
 

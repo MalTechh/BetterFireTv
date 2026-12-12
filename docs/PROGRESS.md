@@ -69,6 +69,13 @@ Holding Home opens Amazon quick settings (left as-is, user OK with it). Long-pre
   Fire OS 8 (API 30) still requires the system installer's confirmation tap — silent self-update needs API 31+.
 - Animated backgrounds: Snowfall, Fireflies, Bubbles (≈20–30 % of one core while Home is visible; 0 when not).
 
+- **Home slow (3–5 s) after Android restarts the app in the background** (seen after toggling "Install unknown apps",
+  which kills the process). Log: `Activity start request from <uid> stopped` = the post-Home app-switch hold. An enabled
+  accessibility service normally has an app-switch allowance; when Android re-connects the service by itself Fire OS 8
+  drops it, and re-enabling the service restores it (verified). Self-repair: a measured slow switch (>1.5 s) makes the app
+  re-register only its own accessibility entry (WRITE_SECURE_SETTINGS; ≤ once per 10 min). Verified: 1 slow press, then
+  0.2–0.5 s. Updating BetterFireTV the first time needs "Install unknown apps" allowed for it (Fire OS prompts once).
+
 ## Next steps
 1. **Physical session #1 (~15 min):** enable ADB, `connect`, `install`, `setup`, press Home, play something in 2–3 apps, run `perf measure`, then `dumpsys media_session` to see which apps publish metadata. See `docs/PHYSICAL_TESTING.md`.
 3. Real mDNS discovery between two devices (needs two TVs, or KVM for two emulators).

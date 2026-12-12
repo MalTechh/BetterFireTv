@@ -67,12 +67,16 @@ object HomeRedirect {
         return true
     }
 
+    /** Most recent measured Amazon-home → BetterFireTV time, or -1. */
+    @Volatile var lastSwitchMs = -1L
+
     /** Called by MainActivity once it is visible. */
     fun onLauncherShown(c: Context) {
         val p = prefs(c)
         val since = now() - p.getLong("lastRedirect", 0)
         // Measured latency from Amazon home appearing to BetterFireTV being visible.
         if (since in 0..15_000) android.util.Log.i("BFTV/Home", "visible ${since}ms after Home")
+        lastSwitchMs = if (since in 0..15_000) since else -1
         p.edit().putString("pending", "").putLong("lastRedirect", 0).apply()
     }
 

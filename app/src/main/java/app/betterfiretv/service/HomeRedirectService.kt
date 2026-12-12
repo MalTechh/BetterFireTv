@@ -32,7 +32,8 @@ class HomeRedirectService : AccessibilityService() {
     private val recheck = Runnable {
         // Amazon home can resume in place on a quick 2nd/3rd Home press without a new window
         // event; if it's still what's showing, redirect again.
-        if (lastForeground in HomeRedirect.amazonHomePackages && HomeRedirect.isHomeActivity(lastClass)) redirect("recheck")
+        if (!app.betterfiretv.MainActivity.resumed &&
+            lastForeground in HomeRedirect.amazonHomePackages && HomeRedirect.isHomeActivity(lastClass)) redirect("recheck")
     }
     private var lastRedirect = 0L
     private var cover: View? = null
