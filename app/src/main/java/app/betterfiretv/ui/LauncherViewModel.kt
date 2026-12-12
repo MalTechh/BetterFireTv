@@ -188,11 +188,21 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
                 else Intent(Intent.ACTION_VIEW, Uri.parse(it)).setPackage(e.packageName)
             }.getOrNull()
         }
-        if (deep != null && start(deep)) {
-            if (e.source == WatchSource.PLEX)
-                app.betterfiretv.service.ResumeSeek.after(ctx, e.packageName, e.positionMs, relaunch = { start(deep) })
+        if (deep != null && e.source == WatchSource.PLEX) {
+            // Plex fails a link ("Can't reach server") if it is cold-started by it, before it has
+            // connected to the server. If Plex hasn't been on screen recently, open it first and
+            // send the link once it has had time to connect (8 s measured on a TCL Fire TV).
+            val seen = app.betterfiretv.service.HomeRedirectService.lastSeen[e.packageName]
+            val warm = seen != null && android.os.SystemClock.elapsedRealtime() - seen < 20 * 60_000L
+            val playLink = {
+                if (start(deep)) app.betterfiretv.service.ResumeSeek.after(ctx, e.packageName, e.positionMs, relaunch = { start(deep) })
+            }
+            val open = ctx.packageManager.getLaunchIntentForPackage(e.packageName)
+            if (warm || open == null || !start(open)) playLink()
+            else android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ playLink() }, 8_000)
             return
         }
+        if (deep != null && start(deep)) return
         if (MediaSessions.resume(e.packageName)) return
         apps.apps.value.firstOrNull { it.packageName == e.packageName }?.let { launch(it) }
             ?: ctx.packageManager.getLaunchIntentForPackage(e.packageName)?.let { start(it) }

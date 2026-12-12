@@ -71,6 +71,7 @@ class HomeRedirectService : AccessibilityService() {
         val prev = lastForeground
         lastForeground = pkg
         lastClass = cls
+        lastSeen[pkg] = SystemClock.elapsedRealtime()
         // Diagnostics: package/class names only (never window content).
         if (pkg != prev || pkg in HomeRedirect.amazonHomePackages) Log.i(TAG, "window $pkg/$cls")
 
@@ -130,5 +131,7 @@ class HomeRedirectService : AccessibilityService() {
         private const val COVER_TIMEOUT_MS = 6_000L
         @Volatile var instance: HomeRedirectService? = null
             private set
+        /** When each app last had a window on screen (elapsedRealtime). Package names only. */
+        val lastSeen = java.util.concurrent.ConcurrentHashMap<String, Long>()
     }
 }

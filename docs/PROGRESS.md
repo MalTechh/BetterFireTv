@@ -76,6 +76,10 @@ Holding Home opens Amazon quick settings (left as-is, user OK with it). Long-pre
   re-register only its own accessibility entry (WRITE_SECURE_SETTINGS; ≤ once per 10 min). Verified: 1 slow press, then
   0.2–0.5 s. Updating BetterFireTV the first time needs "Install unknown apps" allowed for it (Fire OS prompts once).
 
+- Plex cold start: a link that cold-starts Plex fails ("Can't reach server") because Plex hasn't connected to the server
+  yet. If Plex hasn't been on screen in the last 20 min, BetterFireTV opens Plex first and sends the link 8 s later
+  (5 s measured too short, 8 s OK). Verified cold click → playing at saved position in ~15 s, no error.
+
 ## Next steps
 1. **Physical session #1 (~15 min):** enable ADB, `connect`, `install`, `setup`, press Home, play something in 2–3 apps, run `perf measure`, then `dumpsys media_session` to see which apps publish metadata. See `docs/PHYSICAL_TESTING.md`.
 3. Real mDNS discovery between two devices (needs two TVs, or KVM for two emulators).
