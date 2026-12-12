@@ -77,7 +77,9 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
             continueWatching = ContinueWatching.assemble(
                 history = st.synced.history.values,
                 live = plex + wn,
-                isInstalled = { it in byPkg },
+                // Hidden apps' content is hidden too (e.g. an app whose server is gone).
+                isInstalled = { it in byPkg && it !in layout.hidden &&
+                    (layout.continueFrom.isEmpty() || it in layout.continueFrom) },
                 demo = st.local.demoMode,
             ),
             favorites = favorites,
@@ -208,12 +210,18 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     fun appInfo(app: TvApp) =
         start(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${app.packageName}")))
 
-    /** Opens the Amazon Appstore page (falls back to the Appstore home). */
+    /**
+     * Getting new apps. On Fire OS 8 the Appstore lives inside Amazon's home (its own deep links
+     * fail with "unable to perform action"), so open Amazon's home, redirect paused, where
+     * Search / Apps work. Older Fire OS: the Appstore directly.
+     */
     fun openStore(pkg: String? = null) {
-        val uris = listOfNotNull(pkg?.let { "amzn://apps/android?p=$it" }, "amzn://apps/android", pkg?.let { "market://details?id=$it" })
-        uris.firstOrNull { start(Intent(Intent.ACTION_VIEW, Uri.parse(it))) }
-            ?: start(Intent().setClassName("com.amazon.venezia", "com.amazon.venezia.Venezia"))
+        if (pkg != null && start(Intent(Intent.ACTION_VIEW, Uri.parse("amzn://apps/android?p=$pkg")))) return
+        if (android.os.Build.VERSION.SDK_INT >= 30 && HomeRedirect.openAmazonHome(ctx)) return
+        start(Intent(Intent.ACTION_VIEW, Uri.parse("amzn://apps/android")))
     }
+
+    fun setContinueFrom(pkgs: Set<String>) = store.updateLayout { it.copy(continueFrom = pkgs) }
 
     fun openSystemSettings() {
         start(Intent(Settings.ACTION_SETTINGS)) || start(Intent("android.intent.action.MAIN").addCategory("android.intent.category.LEANBACK_SETTINGS"))

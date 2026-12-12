@@ -39,6 +39,23 @@ None on real hardware yet. The emulator can't speak to TV performance (it runs u
 - First-run welcome/checklist screen. **Removable:** set `Onboarding.ENABLED = false`, or delete `ui/onboarding/` and the marked block in `ui/Root.kt`.
 - Polish: warning pill when the Home button is paused or not set up, hint when "Your apps" is empty, grey (not red) dots for optional items.
 
+## First physical test — 2026-12-11, TCL Fire TV (AFTDEC012E, Fire OS 8.1.8.6, API 30)
+Validated on hardware: install/setup, Home redirect (~0.3–0.6 s from Home to BetterFireTV), wake from standby,
+MediaSession capture (Plex, Crunchyroll), cold start ~1.6 s, 47 MB PSS. Accessibility service survives `adb install -r`.
+Found and fixed on the TV:
+- Fast double/triple Home left Amazon home showing (it resumes in place with no new window event; the 400 ms debounce
+  dropped the only event; the 3-in-20 s crash guard could trip into a 30-min pause). Fix: re-check after debounce/redirect,
+  guard raised to 8 in 15 s. Verified with 2/3/4 rapid presses, from home and from inside Plex.
+- Holding OK opened the menu, and releasing OK then activated "Open". The menu now ignores OK until a fresh press.
+- Inputs: unplugged HDMI ports were listed; opening one shows Live TV settings. Only connected inputs are listed now
+  (switching to a connected input is still **unvalidated**: nothing plugged in on this TV).
+- "Get apps": Fire OS 8 Appstore deep links route into Amazon's home and fail ("unable to perform action", also without
+  BetterFireTV). It now opens Amazon's home with the redirect paused (Search/Apps work there).
+- Hiding an app now also hides its Continue watching; new "Show continue watching from: All apps / Plex only".
+- Hero preview art removed (per user).
+- `tools/bftv sleep stay-awake`: screensaver 5 min → 4 h, sleep 14 min → 4 h (journaled; `sleep restore`).
+Holding Home opens Amazon quick settings (left as-is, user OK with it). Long-press Home isn't intercepted.
+
 ## Next steps
 1. **Physical session #1 (~15 min):** enable ADB, `connect`, `install`, `setup`, press Home, play something in 2–3 apps, run `perf measure`, then `dumpsys media_session` to see which apps publish metadata. See `docs/PHYSICAL_TESTING.md`.
 3. Real mDNS discovery between two devices (needs two TVs, or KVM for two emulators).

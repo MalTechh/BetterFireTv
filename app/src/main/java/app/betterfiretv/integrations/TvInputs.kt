@@ -14,7 +14,9 @@ object TvInputs {
     fun list(context: Context): List<Input> {
         val tim = context.getSystemService(TvInputManager::class.java) ?: return emptyList()
         return runCatching {
-            tim.tvInputList.filter { it.isPassthroughInput && !it.isHidden(context) }.map {
+            // Only inputs with a device attached (Fire TV reports unplugged HDMI ports too).
+            tim.tvInputList.filter { it.isPassthroughInput && !it.isHidden(context) &&
+                tim.getInputState(it.id) == TvInputManager.INPUT_STATE_CONNECTED }.map {
                 val custom = if (Build.VERSION.SDK_INT >= 24) it.loadCustomLabel(context)?.toString() else null
                 Input(it.id, custom?.takeIf(String::isNotBlank) ?: it.loadLabel(context).toString(), it.type)
             }.sortedBy { it.label }

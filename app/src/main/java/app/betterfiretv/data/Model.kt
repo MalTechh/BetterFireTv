@@ -32,6 +32,8 @@ data class Layout(
     val hidden: Set<String> = emptySet(),
     /** False until the user (or first-run discovery) has populated favorites. */
     val initialized: Boolean = false,
+    /** If non-empty, Continue watching only shows these apps (e.g. just Plex). */
+    val continueFrom: Set<String> = emptySet(),
 )
 
 @Serializable

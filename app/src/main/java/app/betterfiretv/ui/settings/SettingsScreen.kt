@@ -152,6 +152,12 @@ fun SettingsScreen(vm: LauncherViewModel, ui: HomeUi, perms: Permissions) {
                 WatchNext.Status.UNSUPPORTED -> "Not supported on this TV"
             }, status = perms.watchNext == WatchNext.Status.AVAILABLE) { vm.refreshPermissions() }
         }
+        item {
+            val plexOnly = layoutFrom(vm).continueFrom == setOf(PLEX)
+            Row_("Show continue watching from", if (plexOnly) "Plex only" else "All apps") {
+                vm.setContinueFrom(if (plexOnly) emptySet() else setOf(PLEX))
+            }
+        }
         item { Row_("Clear viewing history", "Removes continue-watching on all synced TVs") { dialog = "clear" } }
 
         item { Header("Sync across TVs") }
@@ -176,7 +182,7 @@ fun SettingsScreen(vm: LauncherViewModel, ui: HomeUi, perms: Permissions) {
 
         item { Header("System") }
         item { Row_("Fire TV settings", "Network, display, sound, accessibility, and more") { vm.openSystemSettings() } }
-        item { Row_("Get apps", "Amazon Appstore") { vm.openStore() } }
+        item { Row_("Get apps", "Opens Fire TV home — use Search or Apps there") { vm.openStore() } }
 
         item { Header("About") }
         item {
@@ -325,3 +331,9 @@ private fun JoinDialog(vm: LauncherViewModel, onDismiss: () -> Unit) {
     }
     LaunchedEffect(Unit) { runCatching { f.requestFocus() } }
 }
+
+private const val PLEX = "com.plexapp.android"
+
+@Composable
+private fun layoutFrom(vm: app.betterfiretv.ui.LauncherViewModel) =
+    vm.store.state.collectAsState().value.synced.layout.value

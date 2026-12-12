@@ -22,8 +22,10 @@ object HomeRedirect {
     /** Amazon's home activity is `com.amazon.tv.launcher.ui.HomeActivity_vNext` on Fire OS 7/8. */
     fun isHomeActivity(className: String) = className.startsWith("com.amazon.tv.launcher.ui.HomeActivity")
 
-    private const val MAX_ATTEMPTS = 3
-    private const val WINDOW_MS = 20_000L
+    // Generous: rapid Home presses legitimately cause several redirects in a row. A real
+    // crash loop redirects continuously and still trips this within seconds.
+    private const val MAX_ATTEMPTS = 8
+    private const val WINDOW_MS = 15_000L
     private const val BACKOFF_MS = 30 * 60_000L
 
     private fun prefs(c: Context): SharedPreferences =

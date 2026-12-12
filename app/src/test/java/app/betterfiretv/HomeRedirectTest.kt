@@ -29,8 +29,8 @@ class HomeRedirectTest {
     }
 
     @Test fun backsOffWhenLauncherNeverAppears() {
-        repeat(3) { assertTrue(HomeRedirect.shouldRedirect(ctx)) }
-        assertFalse("4th attempt within 20s must back off", HomeRedirect.shouldRedirect(ctx))
+        repeat(8) { assertTrue(HomeRedirect.shouldRedirect(ctx)) }
+        assertFalse("9th attempt within 15s must back off", HomeRedirect.shouldRedirect(ctx))
         assertTrue(HomeRedirect.isBypassed(ctx))
         assertTrue(HomeRedirect.consumeBackedOff(ctx))
         assertFalse(HomeRedirect.consumeBackedOff(ctx))

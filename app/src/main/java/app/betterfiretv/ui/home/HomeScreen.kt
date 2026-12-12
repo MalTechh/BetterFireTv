@@ -84,12 +84,11 @@ fun HomeScreen(vm: LauncherViewModel, ui: HomeUi, perms: Permissions) {
     val shownHero = hero ?: ui.continueWatching.firstOrNull()
 
     Box(Modifier.fillMaxSize()) {
-        HeroBackdrop(vm, shownHero, ui)
 
         Column(Modifier.fillMaxSize().padding(top = 30.dp, bottom = 24.dp)) {
             // Top band: focused title on the left, clock + actions on the right.
             Row(Modifier.fillMaxWidth().padding(horizontal = H_PAD), verticalAlignment = Alignment.Top) {
-                HeroInfo(shownHero, ui, Modifier.weight(1f).padding(top = 18.dp))
+                HeroInfo(shownHero, ui, Modifier.weight(1f).padding(top = 18.dp, end = 32.dp))
                 Column(horizontalAlignment = Alignment.End) {
                     if (theme.showClock) Clock(theme.use24h)
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 10.dp)) {
@@ -202,20 +201,6 @@ private fun appLabel(e: WatchEntry, ui: HomeUi): String =
     else ui.allApps.firstOrNull { it.packageName == e.packageName }?.label
         ?: KnownApps.service(e.packageName)?.name ?: e.packageName
 
-/** Large, faded artwork of the focused item behind the top of the screen. */
-@Composable
-private fun androidx.compose.foundation.layout.BoxScope.HeroBackdrop(vm: LauncherViewModel, e: WatchEntry?, ui: HomeUi) {
-    val art by produceState<ImageBitmap?>(null, e?.id) {
-        value = if (e == null || Demo.isDemo(e)) null else vm.artwork.load(e.id, e.artworkUrl)
-    }
-    val a = art ?: return
-    Box(Modifier.fillMaxWidth(0.62f).fillMaxHeight(0.62f).align(Alignment.TopEnd)) {
-        Image(a, null, Modifier.fillMaxSize().graphicsLayer { alpha = 0.55f }, contentScale = ContentScale.Crop)
-        Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to Color.Black, 0.45f to Color.Transparent)))
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.4f to Color.Transparent, 1f to Color.Black)))
-    }
-}
-
 @Composable
 private fun HeroInfo(e: WatchEntry?, ui: HomeUi, modifier: Modifier) {
     Column(modifier, verticalArrangement = Arrangement.Top) {
@@ -229,7 +214,8 @@ private fun HeroInfo(e: WatchEntry?, ui: HomeUi, modifier: Modifier) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             val remaining = if (e.durationMs > 0) ((e.durationMs - e.positionMs) / 60_000).coerceAtLeast(1) else null
             Text(listOfNotNull(e.subtitle, remaining?.let { "$it min left" }).joinToString("   ·   "),
-                style = MaterialTheme.typography.bodyLarge, color = Ink.secondary)
+                style = MaterialTheme.typography.bodyLarge, color = Ink.secondary, maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
             if (e.progress > 0f) ProgressBar(e.progress, Modifier.padding(start = 16.dp).width(120.dp))
         }
     }

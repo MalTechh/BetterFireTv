@@ -35,6 +35,15 @@ class AdminReceiver : BroadcastReceiver() {
                 if (path != null) store.updateTheme { it.copy(background = app.betterfiretv.ui.theme.CustomBackground.ID, customImage = path) }
                 resultData = path ?: "no image found"
             }
+            "hide" -> intent.getStringExtra("pkg")?.let { pkg ->
+                val on = intent.getBooleanExtra("on", true)
+                store.updateLayout { l ->
+                    if (on) l.copy(hidden = l.hidden + pkg, favorites = l.favorites - pkg) else l.copy(hidden = l.hidden - pkg)
+                }
+            }
+            "continue-from" -> store.updateLayout { l ->
+                l.copy(continueFrom = intent.getStringExtra("pkgs").orEmpty().split(',').map { it.trim() }.filter { it.isNotEmpty() }.toSet())
+            }
             "welcome" -> store.updateLocal { it.copy(welcomeSeen = !intent.getBooleanExtra("on", true)) }
             "home-alias" -> {
                 // Stock Android TV / emulator only: register as a real HOME app.

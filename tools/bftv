@@ -91,6 +91,7 @@ Test sessions
 
 Personalise
   background <image>     Use your own photo as the background (with 'all' for every TV)
+  sleep stay-awake [min]  Keep paused shows on screen (no screensaver/sleep for 4 h); "sleep restore" undoes
 
 Multi-TV
   pair <CODE>            Join this TV to a household (code from Settings › Sync on another TV)
@@ -391,6 +392,41 @@ cmd_session() {
   esac
 }
 
+# Stop the screensaver/auto-sleep from kicking in a few minutes after pausing a show.
+# Same settings as Fire TV's own menus, written over ADB; old values are journaled ("sleep" lines)
+# and NOT touched by 'session end' / 'perf revert' - only by 'bftv sleep restore'.
+cmd_sleep() {
+  require_device
+  local sub="${1:-status}" mins="${2:-240}"
+  local j; j="$(device_dir)/journal"
+  case "$sub" in
+    status)
+      echo "Screensaver starts after: $(( $(sh_ settings get system screen_off_timeout) / 60000 )) min"
+      local st; st=$(sh_ settings get secure sleep_timeout)
+      if [ "$st" = "-1" ] || [ "$st" = null ]; then echo "TV sleeps after:          never"; else echo "TV sleeps after:          $(( st / 60000 )) min"; fi;;
+    stay-awake)
+      [[ "$mins" =~ ^[0-9]+$ ]] && [ "$mins" -ge 10 ] || die "usage: bftv sleep stay-awake [minutes>=10] (default 240)"
+      if ! grep -q '^sleep ' "$j" 2>/dev/null; then
+        echo "sleep system:screen_off_timeout $(sh_ settings get system screen_off_timeout)" >> "$j"
+        echo "sleep secure:sleep_timeout $(sh_ settings get secure sleep_timeout)" >> "$j"
+      fi
+      local ms=$(( mins * 60000 ))
+      sh_ settings put system screen_off_timeout "$ms" >/dev/null
+      sh_ settings put secure sleep_timeout "$ms" >/dev/null
+      say "Paused shows now stay on screen; screensaver and sleep only after $mins min of no remote use."
+      say "Undo: tools/bftv sleep restore";;
+    restore)
+      grep -q '^sleep ' "$j" 2>/dev/null || { say "Nothing to restore."; return; }
+      grep '^sleep ' "$j" | while read -r _ key val; do
+        local ns="${key%%:*}" k="${key#*:}"
+        if [ "$val" = null ]; then sh_ settings delete "$ns" "$k" >/dev/null; else sh_ settings put "$ns" "$k" "$val" >/dev/null; fi
+        say "restored $k=$val"
+      done
+      { grep -v '^sleep ' "$j" || true; } > "$j.tmp"; mv "$j.tmp" "$j";;
+    *) die "usage: bftv sleep status | stay-awake [minutes] | restore";;
+  esac
+}
+
 cmd_background() {
   require_device
   local img="${1:-}"; [ -f "$img" ] || die "usage: bftv background <image.jpg|png>"
@@ -483,6 +519,7 @@ cmd_all() {
 
 c="${1:-help}"; shift || true
 case "$c" in
+  sleep) cmd_sleep "$@";;
   help|-h|--help) cmd_help;;
   connect) cmd_connect "$@";;
   info) cmd_info;;

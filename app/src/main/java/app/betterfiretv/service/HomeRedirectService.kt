@@ -28,6 +28,12 @@ import app.betterfiretv.data.StateStore
 class HomeRedirectService : AccessibilityService() {
     private val main = Handler(Looper.getMainLooper())
     private var lastForeground: String? = null
+    private var lastClass: String = ""
+    private val recheck = Runnable {
+        // Amazon home can resume in place on a quick 2nd/3rd Home press without a new window
+        // event; if it's still what's showing, redirect again.
+        if (lastForeground in HomeRedirect.amazonHomePackages && HomeRedirect.isHomeActivity(lastClass)) redirect("recheck")
+    }
     private var lastRedirect = 0L
     private var cover: View? = null
 
@@ -63,6 +69,9 @@ class HomeRedirectService : AccessibilityService() {
         val cls = event.className?.toString().orEmpty()
         val prev = lastForeground
         lastForeground = pkg
+        lastClass = cls
+        // Diagnostics: package/class names only (never window content).
+        if (pkg != prev || pkg in HomeRedirect.amazonHomePackages) Log.i(TAG, "window $pkg/$cls")
 
         if (pkg == packageName) { removeCover(); return }
         if (pkg !in HomeRedirect.amazonHomePackages) {
@@ -75,13 +84,18 @@ class HomeRedirectService : AccessibilityService() {
     }
 
     private fun redirect(reason: String) {
-        if (HomeRedirect.isBypassed(this)) return
-        if (!StateStore.get(this).state.value.local.homeRedirect) return
+        if (HomeRedirect.isBypassed(this)) { Log.i(TAG, "skip ($reason): bypassed"); return }
+        if (!StateStore.get(this).state.value.local.homeRedirect) { Log.i(TAG, "skip ($reason): redirect off"); return }
         val now = SystemClock.elapsedRealtime()
-        if (now - lastRedirect < 400) return
+        if (now - lastRedirect < 400) {
+            Log.i(TAG, "skip ($reason): debounce")
+            main.removeCallbacks(recheck); main.postDelayed(recheck, 450)
+            return
+        }
         lastRedirect = now
+        main.removeCallbacks(recheck); main.postDelayed(recheck, 1200)
         if (!HomeRedirect.shouldRedirect(this)) { Log.w(TAG, "Launcher not coming up; backing off"); return }
-        Log.d(TAG, "Amazon home shown ($reason); redirecting")
+        Log.i(TAG, "redirect ($reason)")
         // Android 9 (Fire OS 7) delays background activity starts ~5s after Home. Hide
         // Amazon's home behind a plain cover until we arrive (hard timeout — never sticks).
         if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.P) showCover()

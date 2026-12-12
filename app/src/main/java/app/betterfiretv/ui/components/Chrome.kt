@@ -18,6 +18,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -77,9 +78,19 @@ data class MenuAction(val label: String, val onClick: () -> Unit)
 @Composable
 fun ActionMenu(title: String, subtitle: String? = null, actions: List<MenuAction>, onDismiss: () -> Unit) {
     val first = remember { FocusRequester() }
+    // The menu opens while OK is still held (long-press). Ignore OK until a fresh press,
+    // otherwise the held key's repeats/release would "click" the first item.
+    val armed = remember { booleanArrayOf(false) }
     Dialog(onDismissRequest = onDismiss) {
         Column(
-            Modifier.width(420.dp).background(Ink.scrim, RoundedCornerShape(20.dp)).padding(24.dp),
+            Modifier.onPreviewKeyEvent { e ->
+                val k = e.nativeKeyEvent
+                val ok = k.keyCode == android.view.KeyEvent.KEYCODE_DPAD_CENTER || k.keyCode == android.view.KeyEvent.KEYCODE_ENTER ||
+                    k.keyCode == android.view.KeyEvent.KEYCODE_NUMPAD_ENTER
+                if (!ok) return@onPreviewKeyEvent false
+                if (k.action == android.view.KeyEvent.ACTION_DOWN && k.repeatCount == 0) armed[0] = true
+                !armed[0]
+            }.width(420.dp).background(Ink.scrim, RoundedCornerShape(20.dp)).padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Text(title, style = MaterialTheme.typography.headlineMedium, color = Ink.primary)
