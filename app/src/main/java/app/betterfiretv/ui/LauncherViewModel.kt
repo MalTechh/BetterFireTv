@@ -15,6 +15,7 @@ import app.betterfiretv.data.TvApp
 import app.betterfiretv.data.WatchEntry
 import app.betterfiretv.integrations.ArtworkCache
 import app.betterfiretv.integrations.Plex
+import app.betterfiretv.data.WatchSource
 import app.betterfiretv.integrations.TvInputs
 import app.betterfiretv.integrations.WatchNext
 import app.betterfiretv.service.HomeRedirect
@@ -75,7 +76,11 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         val favorites = layout.favorites.mapNotNull { byPkg[it] }.filter { it.packageName !in layout.hidden }
         HomeUi(
             continueWatching = ContinueWatching.assemble(
-                history = st.synced.history.values,
+                // With Plex linked, Plex items come from the account (with exact links), not
+                // from on-TV playback capture.
+                history = st.synced.history.values.filter {
+                    !(st.local.plex?.serverId != null && it.packageName == Plex.PLEX_PACKAGE && it.source != WatchSource.PLEX)
+                },
                 live = plex + wn,
                 // Hidden apps' content is hidden too (e.g. an app whose server is gone).
                 isInstalled = { it in byPkg && it !in layout.hidden &&
@@ -119,7 +124,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
             refreshPlex()
         }
         sync.syncAll()
-        if (now - lastUpdateCheck > 24 * 3_600_000L) checkForUpdate(silent = true)
+        if (now - lastUpdateCheck > 6 * 3_600_000L) checkForUpdate(silent = true)
     }
 
     fun checkForUpdate(silent: Boolean = false) {
@@ -133,6 +138,16 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
                 else -> if (!silent) updateStatus.value = "You're up to date"
             }
         }
+    }
+
+    /** Home shows an "update ready" prompt unless the user chose Later in the last 24 h. */
+    val updatePromptSnoozedUntil = MutableStateFlow(
+        ctx.getSharedPreferences("updates", android.content.Context.MODE_PRIVATE).getLong("snoozeUntil", 0))
+
+    fun snoozeUpdatePrompt() {
+        val until = System.currentTimeMillis() + 24 * 3_600_000L
+        ctx.getSharedPreferences("updates", android.content.Context.MODE_PRIVATE).edit().putLong("snoozeUntil", until).apply()
+        updatePromptSnoozedUntil.value = until
     }
 
     fun installUpdate() {
@@ -173,7 +188,11 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
                 else Intent(Intent.ACTION_VIEW, Uri.parse(it)).setPackage(e.packageName)
             }.getOrNull()
         }
-        if (deep != null && start(deep)) return
+        if (deep != null && start(deep)) {
+            if (e.source == WatchSource.PLEX)
+                app.betterfiretv.service.ResumeSeek.after(ctx, e.packageName, e.positionMs, relaunch = { start(deep) })
+            return
+        }
         if (MediaSessions.resume(e.packageName)) return
         apps.apps.value.firstOrNull { it.packageName == e.packageName }?.let { launch(it) }
             ?: ctx.packageManager.getLaunchIntentForPackage(e.packageName)?.let { start(it) }

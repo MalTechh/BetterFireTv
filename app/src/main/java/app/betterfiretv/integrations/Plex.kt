@@ -105,8 +105,11 @@ class Plex(private val cfg: PlexConfig) {
         val art = imgPath?.let {
             "$base/photo/:/transcode?width=480&height=270&minSize=1&upscale=1&url=${Uri.encode(it)}&X-Plex-Token=$token"
         }
+        // Current Plex app (2024+): this link opens the player and starts the item directly.
+        // (The older plex://server://… form now only opens Plex's home.) Validated on Fire OS 8.
         val deepLink = cfg.serverId?.let {
-            "plex://server://$it/com.plexapp.plugins.library/library/metadata/$ratingKey"
+            "https://watch.plex.tv/watch/video?uri=" +
+                Uri.encode("server://$it/com.plexapp.plugins.library/library/metadata/$ratingKey?type=video")
         }
         return WatchEntry(
             id = "plex-$ratingKey",

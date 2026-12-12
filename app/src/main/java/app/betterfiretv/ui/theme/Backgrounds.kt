@@ -27,6 +27,7 @@ data class BackgroundPreset(
     val name: String,
     val base: Color,
     val blooms: List<Triple<Offset, Float, Color>>,
+    val motion: Motion? = null,
 )
 
 val Backgrounds = listOf(
@@ -56,6 +57,19 @@ val Backgrounds = listOf(
         Triple(Offset(0.5f, -0.1f), 1.1f, Color(0xFF9AA3B5).copy(alpha = 0.16f)),
     )),
     BackgroundPreset("black", "OLED Black", Color.Black, emptyList()),
+    // Animated (only animate while the launcher is visible).
+    BackgroundPreset("snow", "Snowfall (animated)", Color(0xFF0A1226), listOf(
+        Triple(Offset(0.85f, 0.08f), 0.35f, Color(0xFFDDE6FF).copy(alpha = 0.22f)), // moon glow
+        Triple(Offset(0.2f, 1.1f), 1.0f, Color(0xFF3B5BDB).copy(alpha = 0.30f)),
+    ), Motion.SNOW),
+    BackgroundPreset("fireflies", "Fireflies (animated)", Color(0xFF060E0C), listOf(
+        Triple(Offset(0.5f, 1.15f), 1.0f, Color(0xFF1E6B4A).copy(alpha = 0.40f)),
+        Triple(Offset(0.1f, 0.0f), 0.7f, Color(0xFF2B3A7A).copy(alpha = 0.30f)),
+    ), Motion.FIREFLIES),
+    BackgroundPreset("bubbles", "Bubbles (animated)", Color(0xFF1A1030), listOf(
+        Triple(Offset(0.15f, 0.1f), 0.8f, Color(0xFFFF7EB6).copy(alpha = 0.30f)),
+        Triple(Offset(0.9f, 0.9f), 0.8f, Color(0xFF7E8CFF).copy(alpha = 0.32f)),
+    ), Motion.BUBBLES),
 )
 
 fun presetFor(id: String) = Backgrounds.firstOrNull { it.id == id } ?: Backgrounds.first()
@@ -92,6 +106,7 @@ fun LauncherBackground(theme: ThemePrefs, modifier: Modifier = Modifier) {
                     drawRect(Brush.radialGradient(listOf(c, Color.Transparent), center, r * d))
                 }
             }
+            p.motion?.let { AnimatedLayer(it) }
         }
         // Readability scrim: user-controlled dim plus a gentle bottom fade for rows.
         Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = theme.dim.coerceIn(0f, 0.9f))))

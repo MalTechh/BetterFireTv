@@ -22,6 +22,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -92,6 +93,8 @@ fun HomeScreen(vm: LauncherViewModel, ui: HomeUi, perms: Permissions) {
                 Column(horizontalAlignment = Alignment.End) {
                     if (theme.showClock) Clock(theme.use24h)
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 10.dp)) {
+                        val upd by vm.availableUpdate.collectAsState()
+                        upd?.let { r -> IconPill(R.drawable.ic_add, "Update", { vm.installUpdate() }) }
                         homeIssue(vm, ui, perms)?.let { msg ->
                             WarningPill(msg) { vm.screen.value = Screen.SETTINGS }
                         }
@@ -181,6 +184,17 @@ fun HomeScreen(vm: LauncherViewModel, ui: HomeUi, perms: Permissions) {
         repeat(5) { if (runCatching { firstFocus.requestFocus() }.isSuccess) return@LaunchedEffect; kotlinx.coroutines.delay(100) }
     }
 
+    // Update ready: ask once (Later = 24 h), installing goes through Android's own installer screen.
+    val update by vm.availableUpdate.collectAsState()
+    val snoozed by vm.updatePromptSnoozedUntil.collectAsState()
+    update?.let { r ->
+        if (System.currentTimeMillis() > snoozed) {
+            ActionMenu("Update available", "BetterFireTV ${r.versionName} is ready. Your layout and settings stay as they are.", listOf(
+                MenuAction("Update now") { vm.installUpdate() },
+                MenuAction("Later") { vm.snoozeUpdatePrompt() },
+            ), onDismiss = { vm.snoozeUpdatePrompt() })
+        }
+    }
     if (showInputs) {
         ActionMenu("Inputs", null, ui.inputs.map { i -> MenuAction(i.label) { vm.openInput(i) } }, onDismiss = { showInputs = false })
     }

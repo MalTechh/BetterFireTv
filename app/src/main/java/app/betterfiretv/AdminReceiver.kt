@@ -31,9 +31,13 @@ class AdminReceiver : BroadcastReceiver() {
             }
             "sync" -> SyncEngine.get(context).syncAll()
             "background" -> {
+                intent.getStringExtra("preset")?.let { id ->
+                    store.updateTheme { it.copy(background = id) }; resultData = id; return@let
+                } ?: run {
                 val path = app.betterfiretv.ui.theme.CustomBackground.import(context)
                 if (path != null) store.updateTheme { it.copy(background = app.betterfiretv.ui.theme.CustomBackground.ID, customImage = path) }
                 resultData = path ?: "no image found"
+                }
             }
             "hide" -> intent.getStringExtra("pkg")?.let { pkg ->
                 val on = intent.getBooleanExtra("on", true)
@@ -43,6 +47,23 @@ class AdminReceiver : BroadcastReceiver() {
             }
             "continue-from" -> store.updateLayout { l ->
                 l.copy(continueFrom = intent.getStringExtra("pkgs").orEmpty().split(',').map { it.trim() }.filter { it.isNotEmpty() }.toSet())
+            }
+            "plex-probe" -> { // dev aid: non-secret metadata fields for one item (no tokens returned)
+                val cfg = store.state.value.local.plex
+                val key = intent.getStringExtra("key")
+                if (cfg?.serverUrl != null && key != null) {
+                    val pending = goAsync()
+                    Thread {
+                        val r = runCatching {
+                            app.betterfiretv.integrations.Http.request(if (key == "hub") "${cfg.serverUrl}/hubs/continueWatching?count=5" else "${cfg.serverUrl}/library/metadata/$key",
+                                headers = mapOf("Accept" to "application/json", "X-Plex-Token" to (cfg.serverToken ?: ""))).body
+                        }.getOrDefault("")
+                        val fields = Regex("\"(librarySectionUUID|librarySectionID|type|ratingKey|viewOffset|key|grandparentRatingKey)\":\\s*\"?([^\",]*)").findAll(r)
+                            .joinToString(" ") { "${it.groupValues[1]}=${it.groupValues[2]}" }
+                        pending.resultData = "serverId=${cfg.serverId} $fields"
+                        pending.finish()
+                    }.start()
+                }
             }
             "welcome" -> store.updateLocal { it.copy(welcomeSeen = !intent.getBooleanExtra("on", true)) }
             "home-alias" -> {
@@ -74,7 +95,7 @@ class AdminReceiver : BroadcastReceiver() {
                 append("device=${l.deviceName} redirect=${l.homeRedirect} demo=${l.demoMode} ")
                 append("household=${if (l.householdCode != null) "set" else "none"} ")
                 append("history=${store.state.value.synced.history.values.count { !it.deleted }} ")
-                append("plex=${l.plex?.serverName ?: "none"}")
+                append("plex=${l.plex?.serverName ?: "none"} bg=${store.state.value.synced.theme.value.background}")
             }
         }
     }

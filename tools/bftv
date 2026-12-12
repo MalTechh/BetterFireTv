@@ -448,6 +448,15 @@ DEBLOAT=(
   com.amazon.perfcollection
   com.amazon.sneakpeek
   com.amazon.tv.ftvambient
+  com.amazon.device.crashmanager      # crash report uploader
+  com.amazon.wirelessmetrics.service  # Wi-Fi usage metrics
+  com.amazon.kso.blackbird            # sponsored/special-offer content
+  com.amazon.ftvads.deeplinking       # ad click-through handler
+  com.amazon.media.recommendations    # recommendation feed for Amazon home
+  com.amazon.shoptv.client            # shopping
+  com.amazon.tv.democontent.provider  # store demo content
+  com.amazon.storm.lightning.tutorial # tutorials
+  com.amazon.tv.csapp                 # customer-support app
 )
 
 launch_ms() { # cold-start time of a component

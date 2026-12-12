@@ -56,6 +56,19 @@ Found and fixed on the TV:
 - `tools/bftv sleep stay-awake`: screensaver 5 min → 4 h, sleep 14 min → 4 h (journaled; `sleep restore`).
 Holding Home opens Amazon quick settings (left as-is, user OK with it). Long-press Home isn't intercepted.
 
+### Later on 2026-12-11 (same TV)
+- **Plex autoplay + resume (validated on hardware):** `https://watch.plex.tv/watch/video?uri=<server://MACHINEID/com.plexapp.plugins.library/library/metadata/KEY?type=video>`
+  opens the current Plex app straight into the player (the old `plex://server://…` link now only opens Plex home; `?type=video`
+  inside the uri is required). The link can't carry a start time, so `ResumeSeek` waits for Plex's media session to report
+  PLAYING and seeks to the saved offset via standard transport controls (verified: resumed ~3 min before the end). If Plex
+  isn't playing after ~15 s (it occasionally shows "Can't reach server" on the first try), the link is re-sent once.
+- With Plex linked, Continue watching uses the linked account's server "Continue Watching" (per-account, includes other
+  devices); on-TV capture of Plex is ignored so every card has an exact link.
+- Debloat run on the TV: 9 packages disabled (journaled); Fire OS refused crashmanager, ftvads.deeplinking, tv.csapp.
+- Update prompt on Home when a new release exists (checked every 6 h; "Later" snoozes 24 h); "Update" pill stays visible.
+  Fire OS 8 (API 30) still requires the system installer's confirmation tap — silent self-update needs API 31+.
+- Animated backgrounds: Snowfall, Fireflies, Bubbles (≈20–30 % of one core while Home is visible; 0 when not).
+
 ## Next steps
 1. **Physical session #1 (~15 min):** enable ADB, `connect`, `install`, `setup`, press Home, play something in 2–3 apps, run `perf measure`, then `dumpsys media_session` to see which apps publish metadata. See `docs/PHYSICAL_TESTING.md`.
 3. Real mDNS discovery between two devices (needs two TVs, or KVM for two emulators).
