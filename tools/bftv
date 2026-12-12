@@ -52,7 +52,7 @@ device_dir() { local d="$STATE_DIR/devices/${SERIAL//[:\/]/_}"; mkdir -p "$d"; e
 # Records a reversible change: "<kind> <key> <previous value>"
 journal() { echo "$*" >> "$(device_dir)/journal"; }
 
-admin() { sh_ am broadcast -a app.betterfiretv.ADMIN -p "$PKG" "$@"; }
+admin() { sh_ am broadcast -f 0x20 -a app.betterfiretv.ADMIN -p "$PKG" "$@"; }
 
 is_fire_tv() { [ -n "$(sh_ pm list packages $AMAZON_HOME)" ]; }
 

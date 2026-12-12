@@ -25,9 +25,11 @@ class AdminReceiver : BroadcastReceiver() {
             "demo" -> store.updateLocal { it.copy(demoMode = intent.getBooleanExtra("on", true)) }
             "redirect" -> store.updateLocal { it.copy(homeRedirect = intent.getBooleanExtra("on", true)) }
             "household" -> {
-                val code = intent.getStringExtra("code")?.let(Household::normalize)
+                val raw = intent.getStringExtra("code")
+                val code = if (raw == "new") Household.newCode() else raw?.let(Household::normalize)
                 store.updateLocal { it.copy(householdCode = code) }
                 SyncEngine.get(context).restart()
+                resultData = code ?: "none"
             }
             "sync" -> SyncEngine.get(context).syncAll()
             "background" -> {
@@ -64,6 +66,9 @@ class AdminReceiver : BroadcastReceiver() {
                         pending.finish()
                     }.start()
                 }
+            }
+            "name" -> intent.getStringExtra("name")?.trim()?.takeIf { it.isNotEmpty() }?.let { n ->
+                store.updateLocal { it.copy(deviceName = n.take(40)) }
             }
             "welcome" -> store.updateLocal { it.copy(welcomeSeen = !intent.getBooleanExtra("on", true)) }
             "home-alias" -> {

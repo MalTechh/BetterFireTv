@@ -80,6 +80,12 @@ Holding Home opens Amazon quick settings (left as-is, user OK with it). Long-pre
   yet. If Plex hasn't been on screen in the last 20 min, BetterFireTV opens Plex first and sends the link 8 s later
   (5 s measured too short, 8 s OK). Verified cold click → playing at saved position in ~15 s, no error.
 
+- **Second TV + household (validated on hardware):** second TCL (same model/Fire OS) set up over ADB; joined the household
+  *before* its UI first opened, so the host's layout (stamp > 0) won over the new TV's defaults (stamp 0). Synced on
+  first contact: app order, hidden apps, Plex-only setting, theme/background, continue-watching history. Home redirect
+  ~0.6 s. Freshly installed apps are in Android's "stopped" state: admin broadcasts need `-f 0x20`
+  (FLAG_INCLUDE_STOPPED_PACKAGES). New admin cmds: `name`, `household code=new` (returns the new code).
+
 ## Next steps
 1. **Physical session #1 (~15 min):** enable ADB, `connect`, `install`, `setup`, press Home, play something in 2–3 apps, run `perf measure`, then `dumpsys media_session` to see which apps publish metadata. See `docs/PHYSICAL_TESTING.md`.
 3. Real mDNS discovery between two devices (needs two TVs, or KVM for two emulators).
