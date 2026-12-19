@@ -14,6 +14,7 @@ import app.betterfiretv.data.StateStore
 import app.betterfiretv.data.TvApp
 import app.betterfiretv.data.WatchEntry
 import app.betterfiretv.integrations.ArtworkCache
+import app.betterfiretv.integrations.PeacockLinks
 import app.betterfiretv.integrations.Plex
 import app.betterfiretv.data.WatchSource
 import app.betterfiretv.integrations.TvInputs
@@ -123,6 +124,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
             lastRemoteRefresh = now
             viewModelScope.launch { watchNextItems.value = WatchNext.read(ctx); refreshPermissions() }
             refreshPlex()
+            refreshPeacock()
         }
         sync.syncAll()
         if (now - lastUpdateCheck > 6 * 3_600_000L) checkForUpdate(silent = true)
@@ -166,6 +168,14 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch { plexItems.value = runCatching { Plex(cfg).continueWatching() }.getOrDefault(plexItems.value) }
     }
 
+    private fun refreshPeacock() {
+        val entries = store.state.value.synced.history.values.filter { it.packageName == PeacockLinks.PACKAGE }
+        if (entries.isEmpty()) return
+        viewModelScope.launch {
+            PeacockLinks.refresh(ctx, entries.filter { !it.deleted }.map { it.title }, entries.map { it.title })
+        }
+    }
+
     fun refreshPermissions() {
         val flat = Settings.Secure.getString(ctx.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES).orEmpty()
         val listeners = Settings.Secure.getString(ctx.contentResolver, "enabled_notification_listeners").orEmpty()
@@ -204,6 +214,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
             return
         }
         if (deep != null && start(deep)) return
+        if (e.packageName == PeacockLinks.PACKAGE && PeacockLinks.intent(ctx, e.title)?.let(::start) == true) return
         if (MediaSessions.resume(e.packageName)) return
         apps.apps.value.firstOrNull { it.packageName == e.packageName }?.let { launch(it) }
             ?: ctx.packageManager.getLaunchIntentForPackage(e.packageName)?.let { start(it) }
