@@ -86,6 +86,15 @@ Holding Home opens Amazon quick settings (left as-is, user OK with it). Long-pre
   ~0.6 s. Freshly installed apps are in Android's "stopped" state: admin broadcasts need `-f 0x20`
   (FLAG_INCLUDE_STOPPED_PACKAGES). New admin cmds: `name`, `household code=new` (returns the new code).
 
+- **Trailers in Continue watching:** some apps (seen: Peacock) publish autoplaying previews as normal media sessions.
+  Labelled trailers are now dropped and cleaned up, and an item counts only after 2 min of real playback. The cleanup is
+  validated on hardware; the 2-minute rule is unit-tested only.
+- **Peacock direct links (validated on hardware):** the Fire TV app accepts `VIEW` on `AmazonMainActivity` with data
+  `deeplinkData={"pvid":…,"type":"PROGRAMME","action":"PLAY|PDP"}` (series: `providerSeriesId`/`SERIES`/`PDP`). Its media
+  session has only a title, so ids come from Peacock's public sitemap (~2.5 MB gzip, matched on the TV, at most daily per
+  unknown title). Shared episode titles open the details page of a show seen on the TVs, or just Peacock if still
+  ambiguous. Validated: movie PDP and episode PDP. NOT yet validated: `PLAY`, series pages, Peacock cold start.
+
 ## Next steps
 1. **Physical session #1 (~15 min):** enable ADB, `connect`, `install`, `setup`, press Home, play something in 2–3 apps, run `perf measure`, then `dumpsys media_session` to see which apps publish metadata. See `docs/PHYSICAL_TESTING.md`.
 3. Real mDNS discovery between two devices (needs two TVs, or KVM for two emulators).
