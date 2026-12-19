@@ -46,6 +46,23 @@ class ContinueWatchingTest {
         assertEquals(MediaCapture.id("p", "Title"), MediaCapture.id("p", "title"))
     }
 
+    @Test fun trailersAreNotWatched() {
+        listOf("Sample Show (Trailer)", "Movie [Official Teaser]", "Movie: Official Trailer 2", "Movie - Sneak Peek")
+            .forEach { assertTrue(it, MediaCapture.isPromo(it)) }
+        listOf("Trailer Park Boys", "Sample Show", "The Preview", "Teaser", "Sample Episode", "Spider-Trailer")
+            .forEach { assertFalse(it, MediaCapture.isPromo(it)) }
+    }
+
+    @Test fun playClockCountsOnlyRealPlayback() {
+        val c = MediaCapture.PlayClock()
+        assertEquals(0, c.update("A", true, 1_000))
+        assertEquals(60_000, c.update("A", false, 61_000))
+        assertEquals(60_000, c.update("A", true, 500_000)) // paused time doesn't count
+        assertEquals(120_000, c.update("A", true, 560_000))
+        assertEquals(0, c.update("B", true, 561_000)) // new title restarts
+        assertEquals(0, c.update(null, false, 600_000))
+    }
+
     @Test fun idleSessionsDoNotRestamp() {
         val old = e("x", "p", "T", 100).copy(positionMs = 60_000)
         assertFalse(MediaCapture.isMeaningfulUpdate(old, old.copy(positionMs = 61_000), playing = false))

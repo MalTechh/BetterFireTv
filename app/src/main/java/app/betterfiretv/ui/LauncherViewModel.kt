@@ -20,6 +20,7 @@ import app.betterfiretv.integrations.TvInputs
 import app.betterfiretv.integrations.WatchNext
 import app.betterfiretv.service.HomeRedirect
 import app.betterfiretv.service.HomeRedirectService
+import app.betterfiretv.service.MediaCapture
 import app.betterfiretv.service.MediaListenerService
 import app.betterfiretv.service.MediaSessions
 import app.betterfiretv.sync.SyncEngine
@@ -79,7 +80,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
                 // With Plex linked, Plex items come from the account (with exact links), not
                 // from on-TV playback capture.
                 history = st.synced.history.values.filter {
-                    !(st.local.plex?.serverId != null && it.packageName == Plex.PLEX_PACKAGE && it.source != WatchSource.PLEX)
+                    !MediaCapture.isPromo(it.title) && !(st.local.plex?.serverId != null && it.packageName == Plex.PLEX_PACKAGE && it.source != WatchSource.PLEX)
                 },
                 live = plex + wn,
                 // Hidden apps' content is hidden too (e.g. an app whose server is gone).

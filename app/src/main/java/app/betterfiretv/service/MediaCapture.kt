@@ -34,8 +34,34 @@ object MediaCapture {
         return d.take(10).joinToString("") { "%02x".format(it) }
     }
 
-    /** Ads/previews/trailers (< 2 min known duration) are not "continue watching". */
-    fun isNoise(e: WatchEntry): Boolean = e.durationMs in 1 until 120_000
+    /** How long something must really play before it counts as watched (apps autoplay previews). */
+    const val MIN_WATCH_MS = 120_000L
+
+    private val PROMO = Regex(
+        """[(\[][^)\]]*\b(trailer|teaser|preview|promo|sneak peek)\b[^)\]]*[)\]]""" +
+            """|(:|\||\s[-–—])\s*(official\s+)?(trailer|teaser|preview|promo|sneak peek)(\s+\d+)?\s*$""",
+        RegexOption.IGNORE_CASE,
+    )
+
+    /** "Show (Trailer)", "Show: Official Teaser 2"… but not a title that merely contains the word. */
+    fun isPromo(title: String): Boolean = PROMO.containsMatchIn(title)
+
+    /** Ads/previews/trailers (labelled, or < 2 min known duration) are not "continue watching". */
+    fun isNoise(e: WatchEntry): Boolean = e.durationMs in 1 until 120_000 || isPromo(e.title)
+
+    /** Adds up real playing time of the current title; pauses don't count, a new title restarts it. */
+    class PlayClock {
+        private var title: String? = null
+        private var playedMs = 0L
+        private var since: Long? = null
+
+        fun update(title: String?, playing: Boolean, now: Long): Long {
+            if (title != this.title) { this.title = title; playedMs = 0; since = null }
+            since?.let { playedMs += (now - it).coerceAtLeast(0) }
+            since = if (playing && title != null) now else null
+            return playedMs
+        }
+    }
 
     /**
      * Avoids re-stamping an item as "just watched" when a paused/idle session is merely

@@ -53,12 +53,21 @@ class MediaListenerService : NotificationListenerService() {
         try {
             m.addOnActiveSessionsChangedListener(sessionsListener, me)
             attached = true
+            removePromos()
             onSessions(m.getActiveSessions(me))
             Log.i(TAG, "watching media sessions")
         } catch (e: SecurityException) {
             if (attempts++ < 5) main.postDelayed({ attach() }, 2000L shl attempts)
             else Log.w(TAG, "media sessions unavailable: ${e.message}")
         }
+    }
+
+    /** Cleans up trailers recorded by versions that didn't filter them. */
+    private fun removePromos() {
+        val store = StateStore.get(this)
+        store.state.value.synced.history.values
+            .filter { !it.deleted && it.source == WatchSource.MEDIA_SESSION && MediaCapture.isPromo(it.title) }
+            .forEach { store.removeHistory(it.id) }
     }
 
     override fun onListenerDisconnected() {
@@ -81,8 +90,14 @@ class MediaListenerService : NotificationListenerService() {
 
     private inner class Tracker(val c: MediaController) : MediaController.Callback() {
         private var lastWrite = 0L
+        private val clock = MediaCapture.PlayClock()
+        private val watchedLongEnough = Runnable { capture(force = true) }
         init { c.registerCallback(this); capture(force = true) }
-        fun release() { capture(force = true); c.unregisterCallback(this) }
+        fun release() {
+            capture(force = true)
+            main.removeCallbacks(watchedLongEnough)
+            c.unregisterCallback(this)
+        }
 
         override fun onMetadataChanged(metadata: MediaMetadata?) = capture(force = true)
         override fun onPlaybackStateChanged(state: PlaybackState?) {
@@ -91,13 +106,19 @@ class MediaListenerService : NotificationListenerService() {
         override fun onSessionDestroyed() = capture(force = true)
 
         fun capture(force: Boolean) {
+            val md = c.metadata
+            val title = md?.let(MediaCapture::title)
+            val ps = c.playbackState
+            val playing = ps?.state == PlaybackState.STATE_PLAYING
+            val played = clock.update(title, playing, android.os.SystemClock.elapsedRealtime())
+            main.removeCallbacks(watchedLongEnough)
+            if (playing && played < MediaCapture.MIN_WATCH_MS)
+                main.postDelayed(watchedLongEnough, MediaCapture.MIN_WATCH_MS - played)
             val store = StateStore.get(this@MediaListenerService)
             if (!store.state.value.local.captureMediaSessions) return
             val now = System.currentTimeMillis()
             if (!force && now - lastWrite < 60_000) return
-            val md = c.metadata ?: return
-            val title = MediaCapture.title(md) ?: return
-            val ps = c.playbackState
+            if (md == null || title == null) return
             // Only record things that actually played (not idle/connecting sessions).
             if (ps == null || ps.state == PlaybackState.STATE_NONE) return
             val duration = md.getLong(MediaMetadata.METADATA_KEY_DURATION)
@@ -113,8 +134,10 @@ class MediaListenerService : NotificationListenerService() {
             )
             if (MediaCapture.isNoise(entry)) return
             if (MediaCapture.isFinished(entry)) { store.removeHistory(entry.id); return }
+            // Autoplaying previews shouldn't add items, or overwrite a real item's position.
+            if (played < MediaCapture.MIN_WATCH_MS) return
             val existing = store.state.value.synced.history[entry.id]
-            if (!MediaCapture.isMeaningfulUpdate(existing, entry, ps.state == PlaybackState.STATE_PLAYING)) return
+            if (!MediaCapture.isMeaningfulUpdate(existing, entry, playing)) return
             lastWrite = now
             MediaSessions.remember(c.packageName, c.sessionActivity)
             store.upsertHistory(entry)
