@@ -95,6 +95,17 @@ Holding Home opens Amazon quick settings (left as-is, user OK with it). Long-pre
   unknown title). Shared episode titles open the details page of a show seen on the TVs, or just Peacock if still
   ambiguous. Validated: movie PDP and episode PDP. NOT yet validated: `PLAY`, series pages, Peacock cold start.
 
+- **Memory (2 GB TCL TVs):** a Plex process that had stayed alive for a long time crashed with
+  `OutOfMemoryError` ~2 min after being reopened. Plex hit its own 384 MB heap limit; the TV still had
+  ~600 MB free. Plex keeps `tv.plex.video.exoplayer.PlayerService` in the foreground after
+  playback ends (seen: 5 h, no media session), so Android keeps it alive at "perceptible" priority.
+  `MemoryCare` now closes streaming apps that were left behind: after 5 min on BetterFireTV Home, or 15 s
+  after opening another streaming app, using `killBackgroundProcesses` only. Validated on hardware:
+  works for apps without a foreground service, and the app just left is protected for ~7 s.
+  NOT possible this way: Plex while its player service runs (an app can't force-stop another app).
+- **Fire OS update (2026-12-20):** both TVs on 8.1.8.6 and "up to date"; the bedroom TV installed a
+  pending "System components" update without a restart. Home redirect re-verified on both (6/6 presses).
+
 ## Next steps
 1. **Physical session #1 (~15 min):** enable ADB, `connect`, `install`, `setup`, press Home, play something in 2–3 apps, run `perf measure`, then `dumpsys media_session` to see which apps publish metadata. See `docs/PHYSICAL_TESTING.md`.
 3. Real mDNS discovery between two devices (needs two TVs, or KVM for two emulators).

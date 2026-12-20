@@ -72,6 +72,7 @@ class HomeRedirectService : AccessibilityService() {
         lastForeground = pkg
         lastClass = cls
         lastSeen[pkg] = SystemClock.elapsedRealtime()
+        MemoryCare.onForeground(this, pkg)
         // Diagnostics: package/class names only (never window content).
         if (pkg != prev || pkg in HomeRedirect.amazonHomePackages) Log.i(TAG, "window $pkg/$cls")
 
