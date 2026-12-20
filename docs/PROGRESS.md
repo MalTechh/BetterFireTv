@@ -99,10 +99,10 @@ Holding Home opens Amazon quick settings (left as-is, user OK with it). Long-pre
   `OutOfMemoryError` ~2 min after being reopened. Plex hit its own 384 MB heap limit; the TV still had
   ~600 MB free. Plex keeps `tv.plex.video.exoplayer.PlayerService` in the foreground after
   playback ends (seen: 5 h, no media session), so Android keeps it alive at "perceptible" priority.
-  `MemoryCare` now closes streaming apps that were left behind: after 5 min on BetterFireTV Home, or 15 s
-  after opening another streaming app, using `killBackgroundProcesses` only. Validated on hardware:
-  works for apps without a foreground service, and the app just left is protected for ~7 s.
-  NOT possible this way: Plex while its player service runs (an app can't force-stop another app).
+  Tried in 0.1.7 and removed in 0.1.8: closing streaming apps left in the background with
+  `killBackgroundProcesses` (KILL_BACKGROUND_PROCESSES granted). **Fire OS 8.1.8.6 silently ignores it for
+  apps**: no `am_kill` was ever logged for the app's requests (adj 700 targets), while `am kill` from adb
+  shell worked on the same process. Any fix has to come from outside the app (adb), from Plex, or a restart.
 - **Fire OS update (2026-12-20):** both TVs on 8.1.8.6 and "up to date"; the bedroom TV installed a
   pending "System components" update without a restart. Home redirect re-verified on both (6/6 presses).
 

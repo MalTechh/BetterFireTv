@@ -79,10 +79,6 @@ class MediaListenerService : NotificationListenerService() {
         tracked.clear()
     }
 
-    /** Apps that are playing right now. */
-    fun playing(): Set<String> = tracked.values
-        .filter { it.c.playbackState?.state == PlaybackState.STATE_PLAYING }.map { it.c.packageName }.toSet()
-
     private fun onSessions(list: List<MediaController>) {
         val keys = list.map { SessionKey(it.packageName, it.sessionToken) }.toSet()
         tracked.keys.filter { it !in keys }.forEach { tracked.remove(it)?.release() }
