@@ -10,9 +10,10 @@ object KnownApps {
 
     val services = listOf(
         Service("Netflix", listOf("com.netflix.ninja", "com.netflix.mediaclient"), 0xFFE50914),
-        Service("YouTube", listOf("com.amazon.firetv.youtube", "com.google.android.youtube.tv", "com.google.android.youtube.tvunplugged"), 0xFFFF0033),
+        Service("YouTube", listOf("com.amazon.firetv.youtube", "com.google.android.youtube.tv"), 0xFFFF0033),
+        Service("YouTube TV", listOf("com.amazon.firetv.youtube.tv", "com.google.android.youtube.tvunplugged"), 0xFFFF0033),
         Service("Plex", listOf("com.plexapp.android"), 0xFFE5A00D),
-        Service("Peacock", listOf("com.peacocktv.peacockandroid", "com.peacock.peacockfiretv"), 0xFF7B61FF),
+        Service("Peacock", listOf("com.peacock.peacockfiretv", "com.peacocktv.peacockandroid"), 0xFF7B61FF),
         Service("Hulu", listOf("com.hulu.plus", "com.hulu.livingroomplus"), 0xFF1CE783),
         Service("Disney+", listOf("com.disney.disneyplus"), 0xFF113CCF),
         Service("Prime Video", listOf("com.amazon.firebat", "com.amazon.amazonvideo.livingroom", "com.amazon.avod.thirdpartyclient", "com.amazon.avod"), 0xFF00A8E1),
@@ -38,11 +39,17 @@ object KnownApps {
     /** Amazon's stock home. Kept installed and reachable as the fallback launcher. */
     const val AMAZON_LAUNCHER = "com.amazon.tv.launcher"
 
+    /** Google TV's stock home. Same rule: never disabled (some TVs can't start without it). */
+    const val GOOGLE_LAUNCHER = "com.google.android.apps.tv.launcherx"
+    const val ANDROID_TV_LAUNCHER = "com.google.android.tvlauncher"
+
     /** System/plumbing packages that should never appear as "apps". */
     val hiddenByDefault = setOf(
         AMAZON_LAUNCHER,
         "com.amazon.tv.leanbacklauncher",
-        "com.google.android.tvlauncher",
+        GOOGLE_LAUNCHER,
+        "com.google.android.tungsten.setupwraith", // Google TV setup wizard
+        ANDROID_TV_LAUNCHER,
         "com.google.android.leanbacklauncher",
         "com.android.tv.settings",          // reached via the Settings shortcut instead
         "com.amazon.tv.settings.v2",

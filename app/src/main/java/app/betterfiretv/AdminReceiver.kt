@@ -4,7 +4,9 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.util.Log
+import app.betterfiretv.data.Platform
 import app.betterfiretv.data.StateStore
+import app.betterfiretv.data.withoutApp
 import app.betterfiretv.sync.Household
 import app.betterfiretv.sync.SyncEngine
 import java.io.File
@@ -44,7 +46,7 @@ class AdminReceiver : BroadcastReceiver() {
             "hide" -> intent.getStringExtra("pkg")?.let { pkg ->
                 val on = intent.getBooleanExtra("on", true)
                 store.updateLayout { l ->
-                    if (on) l.copy(hidden = l.hidden + pkg, favorites = l.favorites - pkg) else l.copy(hidden = l.hidden - pkg)
+                    if (on) l.copy(hidden = l.hidden + pkg, favorites = l.favorites.withoutApp(pkg)) else l.copy(hidden = l.hidden.withoutApp(pkg))
                 }
             }
             "continue-from" -> store.updateLayout { l ->
@@ -97,7 +99,7 @@ class AdminReceiver : BroadcastReceiver() {
             }
             "status" -> resultData = buildString {
                 val l = store.state.value.local
-                append("device=${l.deviceName} redirect=${l.homeRedirect} demo=${l.demoMode} ")
+                append("device=${l.deviceName} platform=${Platform.current(context)?.name?.lowercase() ?: "unknown"} redirect=${l.homeRedirect} demo=${l.demoMode} ")
                 append("household=${if (l.householdCode != null) "set" else "none"} ")
                 append("history=${store.state.value.synced.history.values.count { !it.deleted }} ")
                 append("plex=${l.plex?.serverName ?: "none"} bg=${store.state.value.synced.theme.value.background}")

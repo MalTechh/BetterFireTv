@@ -12,11 +12,14 @@ object ContinueWatching {
     fun assemble(
         history: Collection<WatchEntry>,
         live: List<WatchEntry>,
-        isInstalled: (String) -> Boolean,
+        /** The package that plays this item on this TV, or null to leave it out. */
+        resolve: (String) -> String?,
         demo: Boolean,
         limit: Int = 20,
     ): List<WatchEntry> {
-        val real = (history.filter { !it.deleted } + live).filter { isInstalled(it.packageName) }
+        val real = (history.filter { !it.deleted } + live).mapNotNull { e ->
+            resolve(e.packageName)?.let { if (it == e.packageName) e else e.copy(packageName = it) }
+        }
         val best = LinkedHashMap<String, WatchEntry>()
         for (e in real.sortedByDescending { it.lastWatched }) {
             val k = e.packageName + "|" + e.title.lowercase().trim()

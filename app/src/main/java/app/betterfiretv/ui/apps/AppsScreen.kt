@@ -27,6 +27,7 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import app.betterfiretv.R
 import app.betterfiretv.data.TvApp
+import app.betterfiretv.data.hasApp
 import app.betterfiretv.ui.HomeUi
 import app.betterfiretv.ui.LauncherViewModel
 import app.betterfiretv.ui.components.ActionMenu
@@ -41,7 +42,7 @@ fun AppsScreen(vm: LauncherViewModel, ui: HomeUi) {
     var menu by remember { mutableStateOf<TvApp?>(null) }
     var showHidden by remember { mutableStateOf(false) }
     val first = remember { FocusRequester() }
-    val favorites = ui.state.synced.layout.value.favorites.toSet()
+    val favorites = ui.state.synced.layout.value.favorites
 
     LazyVerticalGrid(
         columns = GridCells.Adaptive(168.dp),
@@ -82,7 +83,7 @@ fun AppsScreen(vm: LauncherViewModel, ui: HomeUi) {
         val hidden = app in ui.hiddenApps
         ActionMenu(app.label, app.packageName, buildList {
             add(MenuAction("Open") { vm.launch(app) })
-            if (!hidden) add(MenuAction(if (app.packageName in favorites) "Remove from home" else "Add to home") { vm.toggleFavorite(app) })
+            if (!hidden) add(MenuAction(if (favorites.hasApp(app.packageName)) "Remove from home" else "Add to home") { vm.toggleFavorite(app) })
             add(MenuAction(if (hidden) "Unhide" else "Hide") { vm.setHidden(app, !hidden) })
             add(MenuAction("App info") { vm.appInfo(app) })
             add(MenuAction("Uninstall") { vm.uninstall(app) })

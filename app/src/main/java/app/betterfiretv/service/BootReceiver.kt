@@ -7,9 +7,9 @@ import android.os.Build
 import app.betterfiretv.data.StateStore
 
 /**
- * Starts BetterFireTV after boot. On Android 10+ (Fire OS 8) background activity starts
+ * Starts BetterFireTV after boot. On Android 10+ (Fire OS 8, Google TV) background activity starts
  * are restricted, so there the accessibility service performs the switch instead when
- * Amazon's home appears; this receiver is then a best-effort no-op.
+ * the stock home appears; this receiver is then a best-effort no-op.
  */
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {

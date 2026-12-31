@@ -255,13 +255,15 @@ private fun homeIssue(vm: LauncherViewModel, ui: HomeUi, perms: Permissions): St
     return when {
         !ui.state.local.homeRedirect -> null // user turned it off on purpose
         app.betterfiretv.service.HomeRedirect.isBackedOff(ctx) -> "Home button paused"
-        !perms.homeRedirect && isFireTv(ctx) -> "Home button not set up"
+        !perms.homeRedirect && vm.platform != null && !isDefaultHome(ctx) -> "Home button not set up"
         else -> null
     }
 }
 
-private fun isFireTv(c: android.content.Context) =
-    runCatching { c.packageManager.getPackageInfo(KnownApps.AMAZON_LAUNCHER, 0); true }.getOrDefault(false)
+/** True where the system lets us be the real HOME app (plain Android TV / emulators). */
+private fun isDefaultHome(c: android.content.Context) = c.packageManager.resolveActivity(
+    android.content.Intent(android.content.Intent.ACTION_MAIN).addCategory(android.content.Intent.CATEGORY_HOME),
+    android.content.pm.PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName == c.packageName
 
 @Composable
 private fun WarningPill(text: String, onClick: () -> Unit) {

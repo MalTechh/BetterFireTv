@@ -22,12 +22,6 @@ class HomeRedirectTest {
         ctx.getSharedPreferences("home_redirect", Context.MODE_PRIVATE).edit().clear().commit()
     }
 
-    @Test fun detectsOnlyAmazonHomeActivity() {
-        assertTrue(HomeRedirect.isHomeActivity("com.amazon.tv.launcher.ui.HomeActivity_vNext"))
-        assertFalse(HomeRedirect.isHomeActivity("com.amazon.tv.launcher.ui.SearchActivity"))
-        assertFalse(HomeRedirect.isHomeActivity("android.widget.FrameLayout"))
-    }
-
     @Test fun backsOffWhenLauncherNeverAppears() {
         repeat(8) { assertTrue(HomeRedirect.shouldRedirect(ctx)) }
         assertFalse("9th attempt within 15s must back off", HomeRedirect.shouldRedirect(ctx))

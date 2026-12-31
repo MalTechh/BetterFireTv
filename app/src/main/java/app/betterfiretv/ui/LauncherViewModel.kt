@@ -7,12 +7,17 @@ import android.net.Uri
 import android.provider.Settings
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import app.betterfiretv.data.AppAliases
 import app.betterfiretv.data.AppsRepository
 import app.betterfiretv.data.KnownApps
 import app.betterfiretv.data.LauncherState
+import app.betterfiretv.data.Platform
 import app.betterfiretv.data.StateStore
 import app.betterfiretv.data.TvApp
 import app.betterfiretv.data.WatchEntry
+import app.betterfiretv.data.hasApp
+import app.betterfiretv.data.movedApp
+import app.betterfiretv.data.withoutApp
 import app.betterfiretv.integrations.ArtworkCache
 import app.betterfiretv.integrations.PeacockLinks
 import app.betterfiretv.integrations.Plex
@@ -57,6 +62,9 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     val artwork = ArtworkCache.get(app)
     val sync = SyncEngine.get(app)
 
+    /** Fire TV, Google TV, … (null on a bare emulator). */
+    val platform = Platform.current(app)
+
     val screen = MutableStateFlow(Screen.HOME)
     /** Null = not checked; otherwise a short status line for Settings. */
     val updateStatus = MutableStateFlow<String?>(null)
@@ -73,9 +81,11 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     ) { st, installed, plex, wn, ins ->
         val layout = st.synced.layout.value
         val byPkg = installed.associateBy { it.packageName }
-        val hidden = layout.hidden + KnownApps.hiddenByDefault
-        val visible = installed.filter { it.packageName !in hidden }
-        val favorites = layout.favorites.mapNotNull { byPkg[it] }.filter { it.packageName !in layout.hidden }
+        // The layout may name an app as another TV knows it (Fire TV vs. Google TV).
+        val hidden = layout.hidden.mapNotNull { AppAliases.installed(it, byPkg::containsKey) }.toSet()
+        val visible = installed.filter { it.packageName !in hidden && it.packageName !in KnownApps.hiddenByDefault }
+        val favorites = layout.favorites.mapNotNull { AppAliases.installed(it, byPkg::containsKey) }.distinct()
+            .mapNotNull { byPkg[it] }.filter { it.packageName !in hidden }
         HomeUi(
             continueWatching = ContinueWatching.assemble(
                 // With Plex linked, Plex items come from the account (with exact links), not
@@ -85,13 +95,13 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
                 },
                 live = plex + wn,
                 // Hidden apps' content is hidden too (e.g. an app whose server is gone).
-                isInstalled = { it in byPkg && it !in layout.hidden &&
-                    (layout.continueFrom.isEmpty() || it in layout.continueFrom) },
+                resolve = { pkg -> AppAliases.installed(pkg, byPkg::containsKey)?.takeIf {
+                    it !in hidden && (layout.continueFrom.isEmpty() || layout.continueFrom.hasApp(it)) } },
                 demo = st.local.demoMode,
             ),
             favorites = favorites,
             allApps = visible,
-            hiddenApps = installed.filter { it.packageName in layout.hidden },
+            hiddenApps = installed.filter { it.packageName in hidden },
             inputs = ins,
             state = st,
             loaded = installed.isNotEmpty(),
@@ -107,7 +117,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
                     val picks = list.filter { it.isStreaming }.map { it.packageName }.ifEmpty {
                         list.filter { it.packageName !in KnownApps.hiddenByDefault && !it.isSystem }.take(8).map { it.packageName }
                     }
-                    store.updateLayout { it.copy(favorites = picks, initialized = true) }
+                    store.initLayout { it.copy(favorites = picks, initialized = true) }
                 }
             }
         }
@@ -169,7 +179,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun refreshPeacock() {
-        val entries = store.state.value.synced.history.values.filter { it.packageName == PeacockLinks.PACKAGE }
+        val entries = store.state.value.synced.history.values.filter { AppAliases.same(it.packageName, PeacockLinks.PACKAGE) }
         if (entries.isEmpty()) return
         viewModelScope.launch {
             PeacockLinks.refresh(ctx, entries.filter { !it.deleted }.map { it.title }, entries.map { it.title })
@@ -214,8 +224,8 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
             return
         }
         if (deep != null && start(deep)) return
-        if (e.packageName == PeacockLinks.PACKAGE && PeacockLinks.intent(ctx, e.title)?.let(::start) == true) return
-        if (MediaSessions.resume(e.packageName)) return
+        if (AppAliases.same(e.packageName, PeacockLinks.PACKAGE) && PeacockLinks.intent(ctx, e.title, e.packageName)?.let(::start) == true) return
+        if (MediaSessions.resume(ctx, e.packageName)) return
         apps.apps.value.firstOrNull { it.packageName == e.packageName }?.let { launch(it) }
             ?: ctx.packageManager.getLaunchIntentForPackage(e.packageName)?.let { start(it) }
     }
@@ -230,20 +240,17 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun toggleFavorite(app: TvApp) = store.updateLayout { l ->
-        if (app.packageName in l.favorites) l.copy(favorites = l.favorites - app.packageName)
+        if (l.favorites.hasApp(app.packageName)) l.copy(favorites = l.favorites.withoutApp(app.packageName))
         else l.copy(favorites = l.favorites + app.packageName)
     }
 
     fun moveFavorite(app: TvApp, delta: Int) = store.updateLayout { l ->
-        val list = l.favorites.toMutableList()
-        val i = list.indexOf(app.packageName)
-        val j = (i + delta).coerceIn(0, list.lastIndex)
-        if (i < 0 || i == j) l else { list.add(j, list.removeAt(i)); l.copy(favorites = list) }
+        l.copy(favorites = l.favorites.movedApp(app.packageName, delta, ui.value.favorites.map { it.packageName }))
     }
 
     fun setHidden(app: TvApp, hidden: Boolean) = store.updateLayout { l ->
-        if (hidden) l.copy(hidden = l.hidden + app.packageName, favorites = l.favorites - app.packageName)
-        else l.copy(hidden = l.hidden - app.packageName)
+        if (hidden) l.copy(hidden = l.hidden + app.packageName, favorites = l.favorites.withoutApp(app.packageName))
+        else l.copy(hidden = l.hidden.withoutApp(app.packageName))
     }
 
     fun uninstall(app: TvApp) = start(Intent(Intent.ACTION_DELETE, Uri.parse("package:${app.packageName}")))
@@ -254,11 +261,19 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     /**
      * Getting new apps. On Fire OS 8 the Appstore lives inside Amazon's home (its own deep links
      * fail with "unable to perform action"), so open Amazon's home, redirect paused, where
-     * Search / Apps work. Older Fire OS: the Appstore directly.
+     * Search / Apps work. Older Fire OS: the Appstore directly. Google TV: the Play Store.
      */
     fun openStore(pkg: String? = null) {
+        if (platform != Platform.FIRE_TV) {
+            if (pkg != null && start(Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=$pkg")))) return
+            val play = ctx.packageManager.run {
+                getLeanbackLaunchIntentForPackage(PLAY_STORE) ?: getLaunchIntentForPackage(PLAY_STORE)
+            }
+            if (play == null || !start(play)) HomeRedirect.openStockHome(ctx)
+            return
+        }
         if (pkg != null && start(Intent(Intent.ACTION_VIEW, Uri.parse("amzn://apps/android?p=$pkg")))) return
-        if (android.os.Build.VERSION.SDK_INT >= 30 && HomeRedirect.openAmazonHome(ctx)) return
+        if (android.os.Build.VERSION.SDK_INT >= 30 && HomeRedirect.openStockHome(ctx)) return
         start(Intent(Intent.ACTION_VIEW, Uri.parse("amzn://apps/android")))
     }
 
@@ -270,9 +285,13 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
 
     fun openInput(i: TvInputs.Input) = start(TvInputs.intent(i))
 
-    fun openAmazonHome() = HomeRedirect.openAmazonHome(ctx)
+    fun openStockHome() = HomeRedirect.openStockHome(ctx)
 
     fun start(i: Intent): Boolean = runCatching {
         ctx.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); true
     }.getOrDefault(false)
+
+    private companion object {
+        const val PLAY_STORE = "com.android.vending"
+    }
 }

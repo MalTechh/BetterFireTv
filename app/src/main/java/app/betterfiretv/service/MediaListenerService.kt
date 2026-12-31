@@ -7,6 +7,7 @@ import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
 import android.service.notification.NotificationListenerService
 import android.util.Log
+import app.betterfiretv.data.AppAliases
 import app.betterfiretv.data.StateStore
 import app.betterfiretv.data.WatchEntry
 import app.betterfiretv.data.WatchSource
@@ -123,7 +124,8 @@ class MediaListenerService : NotificationListenerService() {
             if (ps == null || ps.state == PlaybackState.STATE_NONE) return
             val duration = md.getLong(MediaMetadata.METADATA_KEY_DURATION)
             val entry = WatchEntry(
-                id = MediaCapture.id(c.packageName, title),
+                // Same id on every TV, whichever name the app has there.
+                id = MediaCapture.id(AppAliases.canonical(c.packageName), title),
                 packageName = c.packageName,
                 title = title,
                 subtitle = MediaCapture.subtitle(md),

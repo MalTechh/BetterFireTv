@@ -11,6 +11,7 @@ PKG="${BFTV_PKG:-app.betterfiretv}"
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 STATE_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/bftv"
 AMAZON_HOME="com.amazon.tv.launcher"
+GOOGLE_HOME="com.google.android.apps.tv.launcherx"
 
 ADB="${ADB:-adb}"
 command -v "$ADB" >/dev/null 2>&1 || {
@@ -54,7 +55,13 @@ journal() { echo "$*" >> "$(device_dir)/journal"; }
 
 admin() { sh_ am broadcast -f 0x20 -a app.betterfiretv.ADMIN -p "$PKG" "$@"; }
 
-is_fire_tv() { [ -n "$(sh_ pm list packages $AMAZON_HOME)" ]; }
+has_pkg() { sh_ pm list packages "$1" | grep -x "package:$1" >/dev/null; }
+is_fire_tv() { has_pkg "$AMAZON_HOME"; }
+is_google_tv() { ! is_fire_tv && has_pkg "$GOOGLE_HOME"; }
+# fire | google | other. Same order as the app (data/Platform.kt).
+platform() { if is_fire_tv; then echo fire; elif has_pkg "$GOOGLE_HOME"; then echo google; else echo other; fi; }
+tv_name() { case "$(platform)" in fire) echo "Fire TV";; google) echo "Google TV";; *) echo "Android TV";; esac; }
+stock_home() { case "$(platform)" in fire) echo "$AMAZON_HOME";; google) echo "$GOOGLE_HOME";; esac; }
 
 installed_apk_version() { sh_ dumpsys package "$PKG" | awk -F= '/versionName=/{print $2; exit}'; }
 
@@ -72,15 +79,16 @@ cmd_help() {
 BetterFireTV device tool
 
 Getting connected
-  connect <tv-ip>        Connect to a TV over Wi-Fi (enable ADB on the TV first, see docs/INSTALL.md)
-  info                   Model, Fire OS version, memory, storage
+  connect <tv-ip>[:port] Connect to a TV over Wi-Fi (enable ADB on the TV first, see docs/INSTALL.md)
+  adb-pair <ip:port> <code>  Google TV "Wireless debugging": pair this computer once, then connect
+  info                   Model, system version, memory, storage
   status                 What BetterFireTV has enabled on this TV
 
 Install & lifecycle
   install [apk]          Install/update (keeps the previous version for rollback)
   setup                  Enable Home-button redirect + continue-watching capture (reversible)
   rollback               Reinstall the previously installed version
-  restore-stock          Turn off everything BetterFireTV enabled; Amazon home is back. App stays installed.
+  restore-stock          Turn off everything BetterFireTV enabled; the original home is back. App stays installed.
   uninstall              restore-stock, then remove BetterFireTV completely
 
 Test sessions
@@ -100,13 +108,13 @@ Multi-TV
 Performance (all reversible with 'perf revert')
   perf measure [label]   Record launch times, memory and CPU into ~/.local/share/bftv
   perf apply             Faster UI animations (0.5x)
-  perf debloat           Disable a conservative list of Amazon background apps (asks first)
+  perf debloat           Disable a conservative list of background apps (asks first)
   perf revert            Undo everything 'perf apply/debloat' changed
 
 Development
   demo on|off            Show/hide SAMPLE content (for screenshots on emulators)
   screenshot <name>      Save a screenshot to screenshots/
-  emulator-home          (Android TV emulator only) register as the real HOME app
+  emulator-home          (plain Android TV emulator only) register as the real HOME app
   logs                   Follow BetterFireTV logs
 EOF
 }
@@ -120,7 +128,14 @@ cmd_connect() {
     "$ADB" -s "$ip" get-state 2>/dev/null | grep -q device && { SERIAL="$ip"; cmd_info; return; }
     sleep 2
   done
+  [[ "$ip" == *:5555 ]] && warn "On Google TV the port is shown under Developer options > Wireless debugging: connect <ip>:<port>"
   die "Not authorised yet. Accept the prompt on the TV, then run this again."
+}
+
+cmd_adb_pair() {
+  [ $# -eq 2 ] || die "usage: bftv adb-pair <ip:port> <code>   (TV: Developer options > Wireless debugging > Pair device with pairing code)"
+  "$ADB" pair "$1" "$2" | tr -d '\r'
+  say "Now connect using the port on the main Wireless debugging screen (it differs from the pairing port): tools/bftv connect ${1%%:*}:<port>"
 }
 
 cmd_info() {
@@ -128,13 +143,14 @@ cmd_info() {
   local model fireos sdk mem
   model=$(sh_ getprop ro.product.model)
   fireos=$(sh_ getprop ro.build.version.name)
+  [ -n "$fireos" ] || fireos="$(tv_name), Android $(sh_ getprop ro.build.version.release)"
   sdk=$(sh_ getprop ro.build.version.sdk)
   mem=$(sh_ cat /proc/meminfo | awk '/MemTotal/{printf "%.1f GB", $2/1048576}')
   echo "Device:     $model ($SERIAL)"
   echo "Software:   ${fireos:-unknown} (Android API $sdk)"
   echo "Memory:     $mem total, $(sh_ cat /proc/meminfo | awk '/MemAvailable/{printf "%.0f MB", $2/1024}') available"
   echo "Storage:    $(sh_ df -h /data | awk 'NR==2{print $4 " free of " $2}')"
-  echo "Fire TV:    $(is_fire_tv && echo yes || echo 'no (stock Android TV / emulator)')"
+  echo "System:     $(tv_name)"
   echo "BetterFireTV: $(installed_apk_version || true)"
 }
 
@@ -186,9 +202,13 @@ cmd_setup() {
     say "Home button redirect already enabled"
   fi
   if sh_ cmd notification allow_listener "$(svc_media)" 2>&1 | grep -qi "error\|unknown"; then
-    warn "Could not enable continue-watching capture automatically on this Fire OS version."
+    warn "Could not enable continue-watching capture automatically on this TV's software."
   else
     say "Continue-watching capture enabled"
+  fi
+  # Android 13+ blocks sideloaded apps from accessibility/notification access unless allowed.
+  if [ "$(sh_ getprop ro.build.version.sdk)" -ge 33 ]; then
+    sh_ appops set "$PKG" ACCESS_RESTRICTED_SETTINGS allow >/dev/null 2>&1 || true
   fi
   sh_ pm grant "$PKG" android.permission.WRITE_SECURE_SETTINGS >/dev/null 2>&1 \
     && say "Self-repair after updates enabled" || warn "Self-repair permission not grantable (fine)"
@@ -219,10 +239,12 @@ cmd_restore_stock() {
   sh_ cmd notification disallow_listener "$(svc_media)" >/dev/null 2>&1 || true
   sh_ pm revoke "$PKG" android.permission.READ_TV_LISTINGS >/dev/null 2>&1 || true
   sh_ pm revoke "$PKG" android.permission.WRITE_SECURE_SETTINGS >/dev/null 2>&1 || true
-  if is_fire_tv; then sh_ am start -a android.intent.action.MAIN -c android.intent.category.HOME -p "$AMAZON_HOME" >/dev/null 2>&1 || true; fi
+  if [ "$(sh_ getprop ro.build.version.sdk)" -ge 33 ]; then sh_ appops set "$PKG" ACCESS_RESTRICTED_SETTINGS default >/dev/null 2>&1 || true; fi
+  local home; home=$(stock_home)
+  if [ -n "$home" ]; then sh_ am start -a android.intent.action.MAIN -c android.intent.category.HOME -p "$home" >/dev/null 2>&1 || true; fi
   local j; j="$(device_dir)/journal"
   if [ -f "$j" ]; then { grep -v '^setting ' "$j" || true; } > "$j.tmp"; mv "$j.tmp" "$j"; fi
-  say "Stock Fire TV home restored. BetterFireTV is still installed and can be opened from Your Apps."
+  say "Stock $(tv_name) home restored. BetterFireTV is still installed and can be opened from Your Apps."
 }
 
 cmd_uninstall() {
@@ -275,7 +297,7 @@ cmd_screenshot() {
 
 cmd_emulator_home() {
   require_device
-  is_fire_tv && die "This is a Fire TV — Fire OS ignores third-party HOME apps. Use 'setup' instead."
+  [ "$(platform)" = other ] || die "This is a $(tv_name) — it ignores third-party HOME apps. Use 'setup' instead."
   admin --es cmd home-alias --ez on true >/dev/null
   sh_ cmd package set-home-activity "$PKG/app.betterfiretv.HomeAlias" >/dev/null 2>&1 || true
   say "BetterFireTV is now HOME on this emulator."
@@ -313,7 +335,7 @@ cmd_diag() {
   echo "$d"
 }
 
-redirect_timings() { # measured in-app: Amazon home appearing -> BetterFireTV visible
+redirect_timings() { # measured in-app: stock home appearing -> BetterFireTV visible
   adb_ logcat -d 2>/dev/null | tr -d '\r' | sed -n 's/.*BFTV\/Home.*visible \([0-9]*\)ms after Home.*/  Home -> BetterFireTV: \1 ms/p'
 }
 
@@ -331,7 +353,7 @@ session_instructions() {
   echo
   echo "${c_ok}Ready.${c_off} On the TV, with the remote:"
   echo "  1. You should see the Welcome screen -> choose 'Get started'."
-  echo "  2. Press Home 3 times (a few seconds apart). Does Amazon's home flash first? For how long?"
+  echo "  2. Press Home 3 times (a few seconds apart). Does the $(tv_name) home flash first? For how long?"
   echo "  3. Open 2-3 apps you use (Netflix, YouTube, Plex...). Play something ~1 minute in each, then press Home."
   echo "     At least once, WHILE something is playing, run:   tools/bftv session check"
   echo "  4. Turn the TV off with the remote, wait 10 seconds, turn it on. Which home appears?"
@@ -349,7 +371,7 @@ cmd_session() {
       say "1/5 Snapshot of the TV before anything changes"
       cmd_diag before > "$marker"
       say "2/5 Measuring speed before install"
-      cmd_perf measure "session-before" | grep -E "mem_available|loadavg|amazon_home|anim" || true
+      cmd_perf measure "session-before" | grep -E "mem_available|loadavg|stock_home|anim" || true
       say "3/5 Installing BetterFireTV"
       local apk; apk=$(session_apk)
       PKG="app.betterfiretv"
@@ -384,7 +406,7 @@ cmd_session() {
       echo
       local a11y; a11y=$(sh_ settings get secure enabled_accessibility_services)
       if [[ "$a11y" == *betterfiretv* ]]; then warn "Home redirect still listed - run: tools/bftv restore-stock"
-      else say "Verified: Home button is back to Amazon's home."; fi
+      else say "Verified: Home button is back to the original home."; fi
       if [ "${1:-}" != "--keep" ] && [ -n "$(sh_ pm list packages app.betterfiretv)" ]; then warn "BetterFireTV still installed"; fi
       say "Done. Your TV is back to normal. (ADB debugging can stay on or be turned off.)"
       ;;
@@ -393,7 +415,7 @@ cmd_session() {
 }
 
 # Stop the screensaver/auto-sleep from kicking in a few minutes after pausing a show.
-# Same settings as Fire TV's own menus, written over ADB; old values are journaled ("sleep" lines)
+# Same settings as the TV's own menus, written over ADB; old values are journaled ("sleep" lines)
 # and NOT touched by 'session end' / 'perf revert' - only by 'bftv sleep restore'.
 cmd_sleep() {
   require_device
@@ -409,10 +431,13 @@ cmd_sleep() {
       if ! grep -q '^sleep ' "$j" 2>/dev/null; then
         echo "sleep system:screen_off_timeout $(sh_ settings get system screen_off_timeout)" >> "$j"
         echo "sleep secure:sleep_timeout $(sh_ settings get secure sleep_timeout)" >> "$j"
+        # Google TV's "Energy saver" (turn off when inactive) is a separate setting.
+        if is_google_tv; then echo "sleep secure:attentive_timeout $(sh_ settings get secure attentive_timeout)" >> "$j"; fi
       fi
       local ms=$(( mins * 60000 ))
       sh_ settings put system screen_off_timeout "$ms" >/dev/null
       sh_ settings put secure sleep_timeout "$ms" >/dev/null
+      if is_google_tv; then sh_ settings put secure attentive_timeout "$ms" >/dev/null; fi
       say "Paused shows now stay on screen; screensaver and sleep only after $mins min of no remote use."
       say "Undo: tools/bftv sleep restore";;
     restore)
@@ -458,6 +483,13 @@ DEBLOAT=(
   com.amazon.storm.lightning.tutorial # tutorials
   com.amazon.tv.csapp                 # customer-support app
 )
+# Google TV: deliberately tiny until a real TV's package list has been reviewed ('bftv diag').
+# NEVER add the launcher (launcherx) or setupwraith: a TCL Google TV came up with a black
+# screen after a power cycle with them disabled.
+DEBLOAT_GOOGLE=(
+  com.google.android.feedback         # feedback / crash report uploader
+  com.google.android.tvrecommendations # recommendation feed for the old Android TV home
+)
 
 launch_ms() { # cold-start time of a component
   sh_ am force-stop "$2" >/dev/null 2>&1 || true
@@ -479,9 +511,10 @@ cmd_perf() {
         if [ -n "$(installed_apk_version)" ]; then
           for i in 1 2 3; do echo "bftv_cold_start_ms $(launch_ms "$PKG/app.betterfiretv.MainActivity" "$PKG")"; done
         fi
-        if is_fire_tv; then
-          local amz; amz=$(sh_ cmd package resolve-activity --brief -c android.intent.category.HOME "$AMAZON_HOME" 2>/dev/null | tail -1)
-          [ -n "$amz" ] && echo "amazon_home_start_ms $(sh_ am start -W -n "$amz" | awk -F': ' '/TotalTime/{print $2}')"
+        local home; home=$(stock_home)
+        if [ -n "$home" ]; then
+          local act; act=$(sh_ cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME "$home" 2>/dev/null | tail -1)
+          [[ "$act" == */* ]] && echo "stock_home_start_ms $(sh_ am start -W -n "$act" | awk -F': ' '/TotalTime/{print $2}')"
         fi
         [ -n "$(installed_apk_version)" ] && echo "bftv_pss_kb $(sh_ dumpsys meminfo "$PKG" | awk '/TOTAL/{print $2; exit}')"
         echo "## top processes by PSS"
@@ -496,14 +529,20 @@ cmd_perf() {
       done
       say "Animations set to 0.5x (undo: tools/bftv perf revert)";;
     debloat)
-      echo "This will DISABLE (not uninstall) these Amazon background apps:"; printf '  %s\n' "${DEBLOAT[@]}"
+      local list
+      case "$(platform)" in
+        fire) list=("${DEBLOAT[@]}");;
+        google) list=("${DEBLOAT_GOOGLE[@]}");;
+        *) die "No debloat list for this device.";;
+      esac
+      echo "This will DISABLE (not uninstall) these background apps:"; printf '  %s\n' "${list[@]}"
       echo "They can be re-enabled any time with 'tools/bftv perf revert'."
       if [ "${1:-}" != "--yes" ]; then read -r -p "Continue? [y/N] " a; [ "$a" = y ] || exit 0; fi
-      for p in "${DEBLOAT[@]}"; do
+      for p in "${list[@]}"; do
         [ -n "$(sh_ pm list packages "$p" | grep -x "package:$p")" ] || continue
         if sh_ pm disable-user --user 0 "$p" 2>&1 | grep -q "new state: disabled"; then
           journal package "$p" enabled; say "disabled $p"
-        else warn "Fire OS refused $p (protected) — skipped"; fi
+        else warn "The TV refused $p (protected) — skipped"; fi
       done;;
     revert)
       local j="$dir/journal"; [ -f "$j" ] || { say "Nothing to revert."; return; }
@@ -531,6 +570,7 @@ case "$c" in
   sleep) cmd_sleep "$@";;
   help|-h|--help) cmd_help;;
   connect) cmd_connect "$@";;
+  adb-pair) cmd_adb_pair "$@";;
   info) cmd_info;;
   status) cmd_status;;
   install|update) cmd_install "$@";;

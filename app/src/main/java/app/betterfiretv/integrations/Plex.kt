@@ -27,7 +27,7 @@ class Plex(private val cfg: PlexConfig) {
         put("Accept", "application/json")
         put("X-Plex-Product", "BetterFireTV")
         put("X-Plex-Client-Identifier", cfg.clientId)
-        put("X-Plex-Device-Name", android.os.Build.MODEL ?: "Fire TV")
+        put("X-Plex-Device-Name", android.os.Build.MODEL ?: "TV")
         put("X-Plex-Platform", "Android")
         if (token != null) put("X-Plex-Token", token)
     }

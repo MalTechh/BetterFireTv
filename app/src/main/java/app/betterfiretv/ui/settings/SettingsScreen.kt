@@ -39,6 +39,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import app.betterfiretv.BuildConfig
+import app.betterfiretv.data.Platform
 import app.betterfiretv.data.PlexConfig
 import app.betterfiretv.integrations.Plex
 import app.betterfiretv.integrations.WatchNext
@@ -64,6 +65,7 @@ import java.util.UUID
 fun SettingsScreen(vm: LauncherViewModel, ui: HomeUi, perms: Permissions) {
     val theme = ui.state.synced.theme.value
     val local = ui.state.local
+    val tv = vm.platform?.label ?: "TV"
     val peers by vm.sync.peers.collectAsState()
     var dialog by remember { mutableStateOf<String?>(null) }
     val first = remember { FocusRequester() }
@@ -130,7 +132,7 @@ fun SettingsScreen(vm: LauncherViewModel, ui: HomeUi, perms: Permissions) {
                 vm.refreshPermissions()
             }
         }
-        item { Row_("Open original Fire TV home", "Amazon's launcher stays installed as a fallback") { vm.openAmazonHome() } }
+        item { Row_("Open original $tv home", "${vm.platform?.vendor ?: "The TV"}'s launcher stays installed as a fallback") { vm.openStockHome() } }
 
         item { Header("Continue watching") }
         item {
@@ -181,8 +183,8 @@ fun SettingsScreen(vm: LauncherViewModel, ui: HomeUi, perms: Permissions) {
         }
 
         item { Header("System") }
-        item { Row_("Fire TV settings", "Network, display, sound, accessibility, and more") { vm.openSystemSettings() } }
-        item { Row_("Get apps", "Opens Fire TV home — use Search or Apps there") { vm.openStore() } }
+        item { Row_("$tv settings", "Network, display, sound, accessibility, and more") { vm.openSystemSettings() } }
+        item { Row_("Get apps", if (vm.platform == Platform.FIRE_TV) "Opens Fire TV home — use Search or Apps there" else "Opens the Play Store") { vm.openStore() } }
 
         item { Header("About") }
         item {

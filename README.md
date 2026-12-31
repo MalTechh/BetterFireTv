@@ -21,8 +21,10 @@ tools/bftv connect <tv-ip> && tools/bftv install && tools/bftv setup
 ```
 Undo everything with `tools/bftv restore-stock` or `tools/bftv uninstall`.
 
+Google TV is supported by the same app but not yet tested on a real one: see [docs/GOOGLE_TV.md](docs/GOOGLE_TV.md).
+
 ## Docs
-[Feasibility](docs/FEASIBILITY.md) · [Safety](docs/SAFETY.md) · [Architecture](docs/ARCHITECTURE.md) · [Progress](docs/PROGRESS.md) · [Physical testing](docs/PHYSICAL_TESTING.md)
+[Google TV](docs/GOOGLE_TV.md) · [Feasibility](docs/FEASIBILITY.md) · [Safety](docs/SAFETY.md) · [Architecture](docs/ARCHITECTURE.md) · [Progress](docs/PROGRESS.md) · [Physical testing](docs/PHYSICAL_TESTING.md)
 
 ## Status
 Early development. Built and tested on emulators; **not yet validated on a physical Fire TV** (see the [validation matrix](docs/PROGRESS.md)).

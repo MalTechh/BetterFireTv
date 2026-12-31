@@ -15,12 +15,13 @@ import java.net.URL
 import java.text.Normalizer
 
 /**
- * Direct links into Peacock's Fire TV app. Peacock's media session only exposes a title, so the
+ * Direct links into Peacock's TV app (Fire TV and Google TV builds). Peacock's media session only exposes a title, so the
  * content id is looked up in Peacock's public sitemap. The whole index is downloaded and matched
  * on the TV: no viewing data is sent anywhere.
  */
 object PeacockLinks {
     const val PACKAGE = "com.peacock.peacockfiretv"
+    const val PACKAGE_GOOGLE = "com.peacocktv.peacockandroid"
     private const val ACTIVITY = "com.peacock.peacocktv.AmazonMainActivity"
     private const val TAG = "BFTV/Peacock"
     private const val RETRY_MS = 24 * 3600_000L
@@ -89,8 +90,13 @@ object PeacockLinks {
 
     private fun prefs(c: Context) = c.getSharedPreferences("peacock_links", Context.MODE_PRIVATE)
 
-    fun intent(c: Context, title: String): Intent? {
+    /** [pkg] is the Peacock build installed on this TV. */
+    fun intent(c: Context, title: String, pkg: String): Intent? {
         val data = prefs(c).getString("link:" + slug(title), null) ?: return null
+        // Google TV build: same data behind a web link (community-reported, not validated on a
+        // TV). If that build doesn't accept it, the caller falls back to opening the app.
+        if (pkg == PACKAGE_GOOGLE)
+            return Intent(Intent.ACTION_VIEW, Uri.parse("https://www.peacocktv.com/deeplink?deeplinkData=" + Uri.encode(data))).setPackage(pkg)
         return Intent(Intent.ACTION_VIEW, Uri.parse("deeplinkData=$data")).setComponent(ComponentName(PACKAGE, ACTIVITY))
     }
 

@@ -16,7 +16,7 @@ class ContinueWatchingTest {
     @Test fun filtersUninstalledAndDeleted() {
         val out = ContinueWatching.assemble(
             history = listOf(e("1", "a", "A", 1), e("2", "gone", "B", 2), e("3", "a", "C", 3).copy(deleted = true)),
-            live = emptyList(), isInstalled = { it == "a" }, demo = false,
+            live = emptyList(), resolve = { p -> p.takeIf { it == "a" } }, demo = false,
         )
         assertEquals(listOf("1"), out.map { it.id })
     }
@@ -25,15 +25,15 @@ class ContinueWatchingTest {
         val out = ContinueWatching.assemble(
             history = listOf(e("ms", "plex", "Show", 100)),
             live = listOf(e("plex-1", "plex", "show ", 50, deep = "plex://x", src = WatchSource.PLEX), e("o", "plex", "Other", 75)),
-            isInstalled = { true }, demo = false,
+            resolve = { it }, demo = false,
         )
         assertEquals(listOf("plex-1", "o"), out.map { it.id })
         assertEquals(100, out.first().lastWatched)
     }
 
     @Test fun demoOnlyWhenEnabled() {
-        assertTrue(ContinueWatching.assemble(emptyList(), emptyList(), { true }, demo = false).isEmpty())
-        val demo = ContinueWatching.assemble(emptyList(), emptyList(), { false }, demo = true)
+        assertTrue(ContinueWatching.assemble(emptyList(), emptyList(), { it }, demo = false).isEmpty())
+        val demo = ContinueWatching.assemble(emptyList(), emptyList(), { null }, demo = true)
         assertTrue(demo.isNotEmpty() && demo.all { it.source == WatchSource.DEMO })
     }
 

@@ -45,6 +45,14 @@ class StateStore private constructor(private val file: File) {
         s.copy(layout = Stamped(f(s.layout.value), clock.now(), deviceId))
     }
 
+    /**
+     * First-run defaults. Stamped as "oldest possible" so that joining a household never
+     * replaces the other TVs' real layout with this TV's automatic picks.
+     */
+    fun initLayout(f: (Layout) -> Layout) = updateSynced { s ->
+        s.copy(layout = Stamped(f(s.layout.value), if (s.layout.ts > 0) clock.now() else 1L, deviceId))
+    }
+
     fun updateTheme(f: (ThemePrefs) -> ThemePrefs) = updateSynced { s ->
         s.copy(theme = Stamped(f(s.theme.value), clock.now(), deviceId))
     }
@@ -82,7 +90,7 @@ class StateStore private constructor(private val file: File) {
         return if (loaded.local.deviceId.isNotEmpty()) loaded else loaded.copy(
             local = loaded.local.copy(
                 deviceId = UUID.randomUUID().toString(),
-                deviceName = Build.MODEL ?: "Fire TV",
+                deviceName = Build.MODEL ?: "TV",
             )
         )
     }

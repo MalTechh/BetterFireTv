@@ -49,7 +49,7 @@ fun Root(vm: LauncherViewModel) {
                 }
             }
         }
-        // As a launcher, Back on home does nothing (never exits to Amazon's home).
+        // As a launcher, Back on home does nothing (never exits to the stock home).
         BackHandler { vm.screen.value = Screen.HOME }
     }
 }

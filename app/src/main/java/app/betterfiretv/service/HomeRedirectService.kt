@@ -15,25 +15,28 @@ import android.util.Log
 import android.view.View
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
+import app.betterfiretv.data.Platform
 import app.betterfiretv.data.StateStore
 
 /**
- * Watches for Amazon's home screen coming to the foreground (Home button, boot, wake,
+ * Watches for the stock home screen (Fire TV or Google TV) coming to the foreground (Home button, boot, wake,
  * app exit) and brings BetterFireTV forward instead.
  *
  * Privacy/safety: reads no window content and filters no key events — only the
- * package/class of window-state changes. Amazon's launcher is never disabled. Turning the
+ * package/class of window-state changes. The stock launcher is never disabled. Turning the
  * service off (or uninstalling BetterFireTV) fully restores stock behaviour.
  */
 class HomeRedirectService : AccessibilityService() {
     private val main = Handler(Looper.getMainLooper())
+    private val platform by lazy { Platform.current(this) }
+    private fun isStockLauncher(pkg: String?) = pkg != null && platform?.homePackages?.contains(pkg) == true
+    private fun isStockHome(pkg: String?, cls: String) = platform?.isHome(pkg, cls) == true
     private var lastForeground: String? = null
     private var lastClass: String = ""
     private val recheck = Runnable {
-        // Amazon home can resume in place on a quick 2nd/3rd Home press without a new window
+        // The stock home can resume in place on a quick 2nd/3rd Home press without a new window
         // event; if it's still what's showing, redirect again.
-        if (!app.betterfiretv.MainActivity.resumed &&
-            lastForeground in HomeRedirect.amazonHomePackages && HomeRedirect.isHomeActivity(lastClass)) redirect("recheck")
+        if (!app.betterfiretv.MainActivity.resumed && isStockHome(lastForeground, lastClass)) redirect("recheck")
     }
     private var lastRedirect = 0L
     private var cover: View? = null
@@ -41,9 +44,11 @@ class HomeRedirectService : AccessibilityService() {
     private val screenReceiver = object : BroadcastReceiver() {
         override fun onReceive(c: Context, i: Intent) {
             when (i.action) {
-                // Standby wake: if Amazon home is what's showing, swap to ours.
+                // Standby wake: if the stock home is what's showing, swap to ours. On Google TV
+                // the same package may be asking who's watching, so require the home screen there.
                 Intent.ACTION_SCREEN_ON -> main.postDelayed({
-                    if (lastForeground in HomeRedirect.amazonHomePackages) redirect("screen-on")
+                    if (if (platform == Platform.FIRE_TV) isStockLauncher(lastForeground)
+                        else isStockHome(lastForeground, lastClass)) redirect("screen-on")
                 }, 500)
                 Intent.ACTION_SCREEN_OFF -> HomeRedirect.clearBypass(c)
             }
@@ -73,15 +78,15 @@ class HomeRedirectService : AccessibilityService() {
         lastClass = cls
         lastSeen[pkg] = SystemClock.elapsedRealtime()
         // Diagnostics: package/class names only (never window content).
-        if (pkg != prev || pkg in HomeRedirect.amazonHomePackages) Log.i(TAG, "window $pkg/$cls")
+        if (pkg != prev || isStockLauncher(pkg)) Log.i(TAG, "window $pkg/$cls")
 
         if (pkg == packageName) { removeCover(); return }
-        if (pkg !in HomeRedirect.amazonHomePackages) {
-            if (prev in HomeRedirect.amazonHomePackages) HomeRedirect.clearBypass(this@HomeRedirectService)
+        if (!isStockLauncher(pkg)) {
+            if (isStockLauncher(prev)) HomeRedirect.clearBypass(this@HomeRedirectService)
             return
         }
-        // Only the home screen itself — never Amazon's other surfaces (search, app library, etc).
-        if (!HomeRedirect.isHomeActivity(cls)) return
+        // Only the home screen itself — never the launcher's other surfaces (search, profiles, etc).
+        if (!isStockHome(pkg, cls)) return
         redirect(cls)
     }
 
@@ -99,7 +104,7 @@ class HomeRedirectService : AccessibilityService() {
         if (!HomeRedirect.shouldRedirect(this)) { Log.w(TAG, "Launcher not coming up; backing off"); return }
         Log.i(TAG, "redirect ($reason)")
         // Android 9 (Fire OS 7) delays background activity starts ~5s after Home. Hide
-        // Amazon's home behind a plain cover until we arrive (hard timeout — never sticks).
+        // the stock home behind a plain cover until we arrive (hard timeout — never sticks).
         if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.P) showCover()
         runCatching { HomeRedirect.launchSelf(this) }.onFailure { Log.w(TAG, "redirect failed", it); removeCover() }
     }
