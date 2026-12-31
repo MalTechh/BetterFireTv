@@ -266,10 +266,14 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     fun openStore(pkg: String? = null) {
         if (platform != Platform.FIRE_TV) {
             if (pkg != null && start(Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=$pkg")))) return
-            val play = ctx.packageManager.run {
-                getLeanbackLaunchIntentForPackage(PLAY_STORE) ?: getLaunchIntentForPackage(PLAY_STORE)
-            }
-            if (play == null || !start(play)) HomeRedirect.openStockHome(ctx)
+            // Some TVs don't list the Play Store as a launchable app, so try its links as well.
+            val pm = ctx.packageManager
+            val ways = listOfNotNull(
+                pm.getLeanbackLaunchIntentForPackage(PLAY_STORE), pm.getLaunchIntentForPackage(PLAY_STORE),
+                Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_MARKET).setPackage(PLAY_STORE),
+                Intent(Intent.ACTION_VIEW, Uri.parse("market://search?q=")).setPackage(PLAY_STORE),
+            )
+            if (ways.none(::start)) HomeRedirect.openStockHome(ctx)
             return
         }
         if (pkg != null && start(Intent(Intent.ACTION_VIEW, Uri.parse("amzn://apps/android?p=$pkg")))) return

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- TEST FIXTURE for emulators only: mimics the package/activity names of Google TV's launcher,
+     including the profile chooser, which BetterFireTV must never replace. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application android:label="Fake Google TV Home (test fixture)" android:theme="@android:style/Theme.Material.NoActionBar">
+        <activity android:name=".home.HomeActivity" android:exported="true" android:launchMode="singleTask">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.HOME" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+        <activity android:name=".profile.chooser.ProfileChooserActivity" android:exported="true" />
+    </application>
+</manifest>

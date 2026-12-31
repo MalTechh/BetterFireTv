@@ -1,6 +1,6 @@
 # BetterFireTV — notes for resuming development
 
-Read `docs/PROGRESS.md` first (status + next steps), then `docs/FEASIBILITY.md` and `docs/SAFETY.md`.
+Read `docs/PROGRESS.md` first (status + next steps), then `docs/FEASIBILITY.md`, `docs/SAFETY.md` and, for Google TV, `docs/GOOGLE_TV.md`.
 
 ## Dev environment (user-space, no sudo)
 - `source ~/dev-tools/env.sh`: JDK 17, Android SDK (platform 35, build-tools 35), emulator, AVDs `firetv28` (API 28 ≈ Fire OS 7) and `firetv30` (API 30 ≈ Fire OS 8).
@@ -16,4 +16,6 @@ Read `docs/PROGRESS.md` first (status + next steps), then `docs/FEASIBILITY.md` 
 
 ## Emulator test fixtures (never install on real TVs)
 - `fixtures/player`: publishes a MediaSession (`am start -n fixture.player/.PlayerActivity --es title X --el pos MS --el dur MS [--es state paused]`).
+- `fixtures/fakegooglehome`: package `com.google.android.apps.tv.launcherx` with `.home.HomeActivity` and the profile chooser, for the Google TV redirect. Uninstall `fakehome` first (a Fire TV launcher wins detection).
+- `tools/dev/google_tv_check.sh emulator-NNNN`: end-to-end Google TV check (`SECTIONS=` runs parts). The real `google-tv` images (AVDs `googletv31`, `googletv34`) never finish booting under TCG here; they need KVM.
 - `fixtures/fakehome`: package `com.amazon.tv.launcher` with `.ui.HomeActivity_vNext`, used to test the Home redirect. On the emulator the Google TV launcher was disabled (`pm disable-user com.google.android.tvlauncher`) so the stub becomes the system home.

@@ -1,6 +1,6 @@
 # Progress & next steps
 
-_Last updated: 2026-12-10_
+_Last updated: 2026-12-31_
 
 ## Validation matrix
 Legend: ✅ verified · 🧪 emulator/unit-tested only · ⏳ needs physical TV · ❌ not feasible (see FEASIBILITY.md)
@@ -106,7 +106,27 @@ Holding Home opens Amazon quick settings (left as-is, user OK with it). Long-pre
 - **Fire OS update (2026-12-20):** both TVs on 8.1.8.6 and "up to date"; the bedroom TV installed a
   pending "System components" update without a restart. Home redirect re-verified on both (6/6 presses).
 
+## Google TV support — 2026-12-31 (branch `google-tv`, NOT released, NOT tested on a real Google TV)
+Built ahead of buying a Google TV (expected in a few weeks). Design and first-session steps: [GOOGLE_TV.md](GOOGLE_TV.md).
+Tested on the API 28 emulator with a stand-in for Google's launcher (`fixtures/fakegooglehome`), via `tools/dev/google_tv_check.sh`.
+
+| Feature on Google TV | Status |
+|---|---|
+| Detection, setup, restore-stock | 🧪 |
+| Home redirect, quick repeated presses, sleep/wake | 🧪 with stand-in · ⏳ Google's real launcher |
+| Profile chooser left alone | 🧪 with stand-in · ⏳ |
+| Fire TV app order carried over to Google TV app names | 🧪 (YouTube stand-in) + unit tests |
+| Playback capture → card → reopens player | 🧪 test player · ⏳ real apps |
+| Play Store ("Get apps") | ⏳ the emulator has no Play Store; its fallback to Google's home works |
+| Android 12–14 behaviour (restricted settings, app-launch rules, card resume on 14) | ⏳ code written from the platform rules, never run |
+| HDMI inputs, Peacock links, Plex resume, sleep settings, debloat list | ⏳ |
+
+- Google's own Google TV emulator images (API 31, 34) and `firetv30` never got past the boot animation under software emulation. With KVM (`sudo gpasswd -a $USER kvm`, then restart WSL) the first two would allow testing against the real launcher before the TV arrives.
+- Fixes that also apply to Fire TV: on Android 9 (Fire OS 7) the temporary cover was mistaken for our launcher, which removed the cover at once and could leave quick Home presses stuck on the stock home; returning to BetterFireTV from the original home now ends the 10-minute pause; a new TV's automatic app picks no longer overwrite the household layout when it joins. Checked on the emulator in Fire TV mode (redirect, triple press); **not run on the Fire TVs**.
+- Releasing: a GitHub release is offered to every TV, so test on the Google TV first, then one Fire TV, then release.
+
 ## Next steps
+0. Google TV: first real session (GOOGLE_TV.md), then merge `google-tv` and release.
 1. **Physical session #1 (~15 min):** enable ADB, `connect`, `install`, `setup`, press Home, play something in 2–3 apps, run `perf measure`, then `dumpsys media_session` to see which apps publish metadata. See `docs/PHYSICAL_TESTING.md`.
 3. Real mDNS discovery between two devices (needs two TVs, or KVM for two emulators).
 4. CI build (optional; releases are built locally so the signing key never leaves this machine).

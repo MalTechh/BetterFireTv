@@ -73,6 +73,9 @@ class HomeRedirectService : AccessibilityService() {
         if (event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
         val pkg = event.packageName?.toString() ?: return
         val cls = event.className?.toString().orEmpty()
+        // Our own cover (below) also reports a window; it doesn't mean the launcher is up.
+        if (pkg == packageName && !app.betterfiretv.MainActivity.resumed &&
+            cls != app.betterfiretv.MainActivity::class.java.name) return
         val prev = lastForeground
         lastForeground = pkg
         lastClass = cls
@@ -80,7 +83,13 @@ class HomeRedirectService : AccessibilityService() {
         // Diagnostics: package/class names only (never window content).
         if (pkg != prev || isStockLauncher(pkg)) Log.i(TAG, "window $pkg/$cls")
 
-        if (pkg == packageName) { removeCover(); return }
+        if (pkg == packageName) {
+            removeCover()
+            // Came back from the original home on purpose: Home is ours again. (Not while the
+            // crash-loop guard is active: a crashing build also shows a window for a moment.)
+            if (isStockLauncher(prev) && !HomeRedirect.isBackedOff(this)) HomeRedirect.clearBypass(this)
+            return
+        }
         if (!isStockLauncher(pkg)) {
             if (isStockLauncher(prev)) HomeRedirect.clearBypass(this@HomeRedirectService)
             return
@@ -100,7 +109,7 @@ class HomeRedirectService : AccessibilityService() {
             return
         }
         lastRedirect = now
-        main.removeCallbacks(recheck); main.postDelayed(recheck, 1200)
+        main.removeCallbacks(recheck); main.postDelayed(recheck, RECHECK_MS)
         if (!HomeRedirect.shouldRedirect(this)) { Log.w(TAG, "Launcher not coming up; backing off"); return }
         Log.i(TAG, "redirect ($reason)")
         // Android 9 (Fire OS 7) delays background activity starts ~5s after Home. Hide
@@ -134,6 +143,8 @@ class HomeRedirectService : AccessibilityService() {
     companion object {
         private const val TAG = "BFTV/Home"
         private const val COVER_TIMEOUT_MS = 6_000L
+        /** Android 9 holds our launch for ~5 s after Home; checking sooner would only use up attempts. */
+        private val RECHECK_MS = if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.P) 5_500L else 1_200L
         @Volatile var instance: HomeRedirectService? = null
             private set
         /** When each app last had a window on screen (elapsedRealtime). Package names only. */
